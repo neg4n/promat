@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20, 22]
+
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Derive base ref
+        id: base
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "ref=${{ github.event.pull_request.base.sha }}" >> $GITHUB_OUTPUT
+          else
+            echo "ref=origin/main~1" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Lint
+        run: pnpm exec nx affected -t lint --base=${{ steps.base.outputs.ref }} --head=HEAD
+
+      - name: Typecheck
+        run: pnpm exec nx affected -t typecheck --base=${{ steps.base.outputs.ref }} --head=HEAD
+
+      - name: Test with coverage
+        run: pnpm exec nx affected -t test --base=${{ steps.base.outputs.ref }} --head=HEAD -- --coverage
+
+      - name: Build
+        run: pnpm exec nx affected -t build --base=${{ steps.base.outputs.ref }} --head=HEAD
+
+      - name: Report Coverage (core)
+        if: always()
+        uses: davelosert/vitest-coverage-report-action@v2
+        with:
+          json-summary-path: packages/core/coverage/coverage-summary.json
+          name: core
