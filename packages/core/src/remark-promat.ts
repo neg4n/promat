@@ -5,7 +5,7 @@ import {
   toSectionType,
 } from '@promat/parser'
 import type { Plugin } from 'unified'
-import type { Node, Parent } from 'unist'
+import type { Literal, Node, Parent, Point } from 'unist'
 import { visit } from 'unist-util-visit'
 
 export type PromatRemarkOptions = Readonly<{
@@ -54,6 +54,9 @@ const parsePromatComment = (value: string): PromatComment | undefined => {
   }
 
   const [, kind, rawType, sectionId] = headerMatch
+  if (!rawType || !sectionId) {
+    return undefined
+  }
   const sectionType = toSectionType(rawType)
   if (!sectionType) {
     return undefined
@@ -79,27 +82,79 @@ const parsePromatComment = (value: string): PromatComment | undefined => {
 const reportSpecErrors = (
   parsed: ParsedSpec,
   options: PromatRemarkOptions | undefined,
-  file: { message: (message: string) => void },
+  file: { message: (reason: string, place?: Point) => unknown },
   sectionType: PromatSectionType,
-  sectionId: string
+  sectionId: string,
+  nodePosition?: { start: Point; end?: Point }
 ): void => {
   for (const error of parsed.errors) {
     options?.onError?.(error)
-    const locationSuffix = error.location?.line ? ` (line ${error.location.line})` : ''
-    file.message(
-      `Promat spec error in ${sectionType} ${sectionId}: ${error.message}${locationSuffix}`
-    )
+
+    const reason = `Promat spec error in ${sectionType} ${sectionId}: ${error.message}`
+
+    if (nodePosition && error.location?.line) {
+      const specContentStartLine = nodePosition.start.line + 1
+      const absoluteLine = specContentStartLine + (error.location.line - 1)
+      const absoluteColumn =
+        error.location.column !== undefined
+          ? error.location.column + (error.location.line === 1 ? nodePosition.start.column : 1)
+          : undefined
+
+      const place: Point = {
+        line: absoluteLine,
+        column: absoluteColumn ?? 1,
+        offset: nodePosition.start.offset
+          ? nodePosition.start.offset + (error.location.offset ?? 0)
+          : undefined,
+      }
+
+      const message = file.message(reason, place) as {
+        ruleId?: string
+        source?: string
+        cause?: Error
+        file?: string
+        url?: string
+      }
+      message.ruleId = error.kind
+      message.source = '@promat/core'
+      message.file = '<in-memory>'
+      message.url = '<in-memory>'
+      if (error.cause) {
+        message.cause = error.cause
+      }
+    } else {
+      const locationSuffix = error.location?.line ? ` (line ${error.location.line})` : ''
+      const message = file.message(`${reason}${locationSuffix}`) as {
+        ruleId?: string
+        source?: string
+        cause?: Error
+        file?: string
+        url?: string
+      }
+      message.ruleId = error.kind
+      message.source = '@promat/core'
+      message.file = '<in-memory>'
+      message.url = '<in-memory>'
+      if (error.cause) {
+        message.cause = error.cause
+      }
+    }
   }
 }
 
-const makeParagraph = (value: string): Node => ({
+type TextNode = Literal & {
+  type: 'text'
+  value: string
+}
+
+const makeTextNode = (value: string): TextNode => ({
+  type: 'text',
+  value,
+})
+
+const makeParagraph = (value: string): Parent => ({
   type: 'paragraph',
-  children: [
-    {
-      type: 'text',
-      value,
-    },
-  ],
+  children: [makeTextNode(value)],
 })
 
 const buildPlaceholderNodes = (
@@ -225,7 +280,7 @@ export const remarkPromat: Plugin<[PromatRemarkOptions?]> = options => {
     const specs = new Map<string, PromatSpecEntry>()
 
     visit(tree, 'html', node => {
-      const htmlNode = node as { value?: string }
+      const htmlNode = node as { value?: string; position?: { start: Point; end?: Point } }
       if (typeof htmlNode.value !== 'string') {
         return
       }
@@ -236,7 +291,14 @@ export const remarkPromat: Plugin<[PromatRemarkOptions?]> = options => {
       }
 
       const parsed = parseSpecBlock(comment.specText, comment.sectionType, comment.sectionId)
-      reportSpecErrors(parsed, options, file, comment.sectionType, comment.sectionId)
+      reportSpecErrors(
+        parsed,
+        options,
+        file,
+        comment.sectionType,
+        comment.sectionId,
+        htmlNode.position
+      )
       specs.set(makeSpecKey(comment.sectionType, comment.sectionId), {
         sectionType: comment.sectionType,
         sectionId: comment.sectionId,
