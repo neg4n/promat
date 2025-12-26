@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config'
+import { nxAwarePath } from './setup-utils.ts'
 
 const sharedCoverage = {
   reporter: ['text', 'html', 'lcov', 'json-summary', 'json'],
@@ -27,7 +28,7 @@ export default defineConfig({
         test: {
           ...sharedTestOptions,
           name: 'parser',
-          root: new URL('./packages/parser', import.meta.url).pathname,
+          root: nxAwarePath('./packages/parser', import.meta.url),
           include: ['test/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
           exclude: ['node_modules', 'dist'],
           typecheck: {
@@ -37,7 +38,7 @@ export default defineConfig({
         },
         resolve: {
           alias: {
-            '@promat/parser': new URL('./packages/parser/src', import.meta.url).pathname,
+            '@promat/parser': nxAwarePath('./packages/parser/src', import.meta.url),
           },
         },
       },
@@ -45,7 +46,7 @@ export default defineConfig({
         test: {
           ...sharedTestOptions,
           name: 'core',
-          root: new URL('./packages/core', import.meta.url).pathname,
+          root: nxAwarePath('./packages/core', import.meta.url),
           include: ['test/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
           exclude: ['node_modules', 'dist'],
           typecheck: {
@@ -55,8 +56,8 @@ export default defineConfig({
         },
         resolve: {
           alias: {
-            '@promat/core': new URL('./packages/core/src', import.meta.url).pathname,
-            '@promat/parser': new URL('./packages/parser/src', import.meta.url).pathname,
+            '@promat/core': nxAwarePath('./packages/core/src', import.meta.url),
+            '@promat/parser': nxAwarePath('./packages/parser/src', import.meta.url),
           },
         },
       },

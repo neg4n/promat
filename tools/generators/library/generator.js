@@ -62,7 +62,7 @@ function updateVitestConfig(tree, name, npmScope) {
 	        test: {
 	          ...sharedTestOptions,
 	          name: '${name}',
-	          root: new URL('./packages/${name}', import.meta.url).pathname,
+	          root: nxAwarePath('./packages/${name}', import.meta.url),
 	          include: ['test/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
 	          exclude: ['node_modules', 'dist'],
 	          typecheck: {
@@ -72,7 +72,7 @@ function updateVitestConfig(tree, name, npmScope) {
         },
         resolve: {
           alias: {
-            '@${npmScope}/${name}': new URL('./packages/${name}/src', import.meta.url).pathname,
+            '@${npmScope}/${name}': nxAwarePath('./packages/${name}/src', import.meta.url),
           },
         },
       },`

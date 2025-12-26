@@ -4,22 +4,22 @@ import terser from '@rollup/plugin-terser'
 import typescript from '@rollup/plugin-typescript'
 import { defineConfig } from 'rollup'
 import dts from 'rollup-plugin-dts'
+import { nxAwarePath } from '../../setup-utils.js'
 
 const external = id => !id.startsWith('.') && !id.startsWith('/') && !id.includes('src/')
 
 export default defineConfig([
-  // ESM and CJS builds
   {
-    input: new URL('./src/index.ts', import.meta.url).pathname,
+    input: nxAwarePath('./src/index.ts', import.meta.url),
     external,
     output: [
       {
-        file: new URL('dist/index.esm.js', import.meta.url).pathname,
+        file: nxAwarePath('./dist/index.esm.js', import.meta.url),
         format: 'esm',
         sourcemap: true,
       },
       {
-        file: new URL('dist/index.cjs', import.meta.url).pathname,
+        file: nxAwarePath('./dist/index.cjs', import.meta.url),
         format: 'cjs',
         sourcemap: true,
         exports: 'auto',
@@ -31,18 +31,17 @@ export default defineConfig([
       }),
       commonjs(),
       typescript({
-        tsconfig: new URL('./tsconfig.build.json', import.meta.url).pathname,
+        tsconfig: nxAwarePath('./tsconfig.build.json', import.meta.url),
         declaration: false,
         declarationMap: false,
       }),
     ],
   },
-  // Minified ESM build
   {
-    input: new URL('./src/index.ts', import.meta.url).pathname,
+    input: nxAwarePath('./src/index.ts', import.meta.url),
     external,
     output: {
-      file: new URL('dist/index.esm.min.js', import.meta.url).pathname,
+      file: nxAwarePath('./dist/index.esm.min.js', import.meta.url),
       format: 'esm',
       sourcemap: true,
     },
@@ -52,7 +51,7 @@ export default defineConfig([
       }),
       commonjs(),
       typescript({
-        tsconfig: new URL('./tsconfig.build.json', import.meta.url).pathname,
+        tsconfig: nxAwarePath('./tsconfig.build.json', import.meta.url),
         declaration: false,
         declarationMap: false,
       }),
@@ -70,17 +69,16 @@ export default defineConfig([
       }),
     ],
   },
-  // Type definitions
   {
-    input: new URL('src/index.ts', import.meta.url).pathname,
+    input: nxAwarePath('./src/index.ts', import.meta.url),
     external,
     output: {
-      file: new URL('dist/index.d.ts', import.meta.url).pathname,
+      file: nxAwarePath('./dist/index.d.ts', import.meta.url),
       format: 'esm',
     },
     plugins: [
       dts({
-        tsconfig: new URL('./tsconfig.build.json', import.meta.url).pathname,
+        tsconfig: nxAwarePath('./tsconfig.build.json', import.meta.url),
       }),
     ],
   },
