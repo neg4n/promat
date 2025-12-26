@@ -61,3 +61,10 @@ jobs:
         with:
           json-summary-path: packages/core/coverage/coverage-summary.json
           name: core
+
+      - name: Report Coverage (utils)
+        if: always()
+        uses: davelosert/vitest-coverage-report-action@v2
+        with:
+          json-summary-path: packages/utils/coverage/coverage-summary.json
+          name: utils

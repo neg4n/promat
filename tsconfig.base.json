@@ -35,7 +35,7 @@
     "preserveConstEnums": true,
     "preserveSymlinks": false,
     "paths": {
-      "@good-typescript-libraries/*": ["packages/*/src/index.ts"]
+      "@promat/*": ["packages/*/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "dist", "**/dist", "tmp", "coverage"]

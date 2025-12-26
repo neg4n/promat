@@ -1,0 +1,44 @@
+{
+  "name": "@promat/parser",
+  "version": "0.1.0",
+  "description": "Promat DSL parser library",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.esm.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.esm.js",
+      "require": "./dist/index.cjs",
+      "default": "./dist/index.esm.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rollup -c rollup.config.js",
+    "test": "vitest --config ../../vitest.config.ts --project parser",
+    "lint": "biome check .",
+    "typecheck": "tsc --project tsconfig.build.json --noEmit",
+    "attw": "attw --pack ."
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "chevrotain": "^11.0.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MIT",
+  "author": {
+    "email": "neg4n@icloud.com",
+    "name": "neg4n",
+    "url": "https://github.com/neg4n"
+  },
+  "packageManager": "pnpm@10.8.0"
+}

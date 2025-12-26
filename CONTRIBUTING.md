@@ -24,7 +24,7 @@ Thanks for helping improve this monorepo! The project is driven by Nx, so most t
 - Changelogs live next to each package and are updated automatically by the `Release Version` workflow.
 
 ## Adding packages
-1. Scaffold with `pnpm exec nx g @nx/js:lib <name> --directory=packages/<name> --publishable --importPath=@good-typescript-libraries/<name> --bundler=rollup`.
+1. Scaffold with `pnpm exec nx g @nx/js:lib <name> --directory=packages/<name> --publishable --importPath=@promat/<name> --bundler=rollup`.
 2. Export API from `src/index.ts` and add tests under `test/`.
 3. Confirm targets in `packages/<name>/project.json` (lint/test/build/typecheck/attw) mirror `core`.
 

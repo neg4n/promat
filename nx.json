@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
-  "npmScope": "good-typescript-libraries",
+  "npmScope": "promat",
   "targetDefaults": {
     "build": {
       "dependsOn": ["^build"],

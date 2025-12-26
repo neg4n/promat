@@ -129,7 +129,7 @@ Per-package targets are also available, e.g. `pnpm nx run core:build`.
 Use the built-in generator to scaffold a new package with all the template's features:
 
 ```bash
-pnpm nx g @good-typescript-libraries/tools:library --name=my-utils
+pnpm nx g @promat/tools:library --name=my-utils
 ```
 
 ### What the generator does
@@ -156,15 +156,15 @@ pnpm nx g @good-typescript-libraries/tools:library --name=my-utils
 ### Examples
 
 ```bash
-pnpm nx g @good-typescript-libraries/tools:library --name=utils --description="Utility functions"
+pnpm nx g @promat/tools:library --name=utils --description="Utility functions"
 
-pnpm nx g @good-typescript-libraries/tools:library --name=internal-tools --skipCoverage
+pnpm nx g @promat/tools:library --name=internal-tools --skipCoverage
 ```
 
 After generating, add your exports to `packages/<name>/src/index.ts` and run `pnpm nx build <name>` to verify.
 
 ## Changing the npm scope
-The default scope is `@good-typescript-libraries`. To rename it (e.g. to `@my-libraries`), update these places:
+The default scope is `@promat`. To rename it (e.g. to `@my-libraries`), update these places:
 1. **nx.json** – set `"npmScope": "my-libraries"`.
 2. **tsconfig.base.json** – change the path alias to `"@my-libraries/*": ["packages/*/src/index.ts"]`.
 3. **Package names/import paths** – in each `packages/*/package.json` update `"name"` and `importPath` (if present) to the new scope; adjust any imports in code/tests (e.g. `import {...} from '@my-libraries/core'`).

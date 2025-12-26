@@ -1,7 +1,7 @@
 {
-  "name": "@good-typescript-libraries/core",
+  "name": "@promat/core",
   "version": "0.1.0",
-  "description": "Core utilities for the Good TypeScript monorepo template",
+  "description": "Core remark-core functionality",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.esm.js",
@@ -28,14 +28,20 @@
   "publishConfig": {
     "access": "public"
   },
+  "dependencies": {
+    "@promat/parser": "workspace:*",
+    "unified": "^11.0.0",
+    "unist-util-visit": "^5.0.0"
+  },
+  "devDependencies": {
+    "@types/unist": "^3.0.3",
+    "remark-gfm": "^4.0.0",
+    "remark-parse": "^11.0.0",
+    "remark-stringify": "^11.0.0"
+  },
   "engines": {
     "node": ">=20.0.0"
   },
   "license": "MIT",
-  "author": {
-    "email": "neg4n@icloud.com",
-    "name": "neg4n",
-    "url": "https://github.com/neg4n"
-  },
   "packageManager": "pnpm@10.8.0"
 }

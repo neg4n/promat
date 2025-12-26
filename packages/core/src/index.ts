@@ -1,17 +1,6 @@
-export function greet(name: string): string {
-  return `Hello, ${name}!`
-}
+import { remarkPromat } from './remark-promat'
 
-export function add(a: number, b: number): number {
-  return a + b
-}
+export { remarkPromat }
+export type { PromatRemarkOptions } from './remark-promat'
 
-export function multiply(a: number, b: number): number {
-  return a * b
-}
-
-export default {
-  greet,
-  add,
-  multiply,
-}
+export default remarkPromat
