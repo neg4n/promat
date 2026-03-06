@@ -1,5 +1,9 @@
 {
   "extends": "./tsconfig.base.json",
   "files": [],
-  "references": [{ "path": "./packages/parser" }]
+  "references": [
+    { "path": "./packages/parser" },
+    { "path": "./packages/core" },
+    { "path": "./packages/promat-action" }
+  ]
 }

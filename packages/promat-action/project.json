@@ -1,0 +1,41 @@
+{
+  "name": "promat-action",
+  "projectType": "library",
+  "root": "packages/promat-action",
+  "sourceRoot": "packages/promat-action/src",
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "outputs": ["{projectRoot}/dist"],
+      "options": {
+        "command": "pnpm exec rollup -c packages/promat-action/rollup.config.js"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "pnpm exec biome check {projectRoot}"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "outputs": ["{projectRoot}/coverage"],
+      "options": {
+        "command": "pnpm exec vitest run --config vitest.config.ts --project promat-action"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "pnpm exec tsc --project packages/promat-action/tsconfig.build.json --noEmit"
+      }
+    },
+    "attw": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "pnpm exec attw --pack {projectRoot}"
+      }
+    }
+  },
+  "tags": ["type:package"]
+}
