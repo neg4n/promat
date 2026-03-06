@@ -18,8 +18,8 @@ The user-visible proof is concrete. From the repository root, running `pnpm exec
 - [x] (2026-03-06 03:11Z) Verified `pnpm exec vitest run --config vitest.config.ts --project promat-action`, `pnpm exec nx run promat-action:test --skipNxCache`, and `pnpm exec nx run promat-action:build --skipNxCache` all pass.
 - [x] (2026-03-06 03:14Z) Removed the unused `visit` import from `packages/core/src/remark-promat.ts` and confirmed `pnpm exec nx run core:build --skipNxCache` succeeds without the previous `TS6133` warning.
 - [x] (2026-03-06 03:18Z) Ran `pnpm exec nx run-many -t lint typecheck test build --all --parallel=1 --skipNxCache` successfully after fixing the formatter issue exposed by the first uncached lint run.
-- [ ] Review the changed file set and split it into coherent commits without discarding any current work.
-- [ ] Record the final commit list and final validation evidence in this document.
+- [x] (2026-03-06 03:19Z) Split the work into three coherent commits: `24464f7 feat(parser,core): add promat section parsing and markdown transform`, `c16a481 feat(action): add promat GitHub Action workspace`, and `119a13f docs: prepare promat release flow and plans`.
+- [x] (2026-03-06 03:20Z) Re-ran the full uncached workspace validation on the committed branch tip and confirmed the tree is clean afterward.
 
 ## Surprises & Discoveries
 
@@ -38,6 +38,9 @@ The user-visible proof is concrete. From the repository root, running `pnpm exec
 - Observation: Biome emits many `useLiteralKeys` findings in `parser`, `core`, and `promat-action`, but they are informational in the current configuration.
   Evidence: the final uncached workspace run printed those findings and still ended with `NX   Successfully ran targets lint, typecheck, test, build for 3 projects`.
 
+- Observation: repository commit hooks rewrite staged files before the commit is finalized.
+  Evidence: both code commits triggered lint-staged, which stashed the unstaged state, ran `biome check --write`, then applied the formatted result before writing the commit.
+
 ## Decision Log
 
 - Decision: Treat the uncached direct Vitest command as the source of truth for `promat-action` tests during this pass.
@@ -52,9 +55,15 @@ The user-visible proof is concrete. From the repository root, running `pnpm exec
   Rationale: these were the next agreed steps and are enough to turn the current work into something reviewable without expanding the product scope again.
   Date/Author: 2026-03-06 / Igor + Codex
 
+- Decision: Use three commits rather than trying to split cross-cutting root files more aggressively.
+  Rationale: root-level files such as `package.json`, `pnpm-lock.yaml`, and the root TypeScript config support the action workspace and do not separate cleanly at file granularity. A three-commit stack kept the history reviewable without relying on risky partial staging.
+  Date/Author: 2026-03-06 / Codex
+
 ## Outcomes & Retrospective
 
-At this point in the pass, the repository is already in a materially better state than it was at the start. The direct `promat-action` Vitest command is green, the masked test issue is fixed, the `packages/core` unused-import warning is gone, and the full uncached Nx run is successful. The remaining work is organizational rather than corrective: turn the dirty worktree into a clear commit stack and capture the final evidence here so the branch is reviewable and restartable.
+This pass achieved its goal. The branch now has a clean, reviewable stack of three commits on top of the earlier local history, the masked `promat-action` test issue is fixed, the `packages/core` unused-import warning is gone, and the full workspace validates successfully without Nx cache. A reviewer can now pull the branch, run the documented commands, and reproduce the same green state from the committed branch tip.
+
+The remaining noise is non-blocking. Biome still reports informational `useLiteralKeys` findings in a few files, Nx reports some tasks as flaky, and the toolchain prints third-party warnings (`NO_COLOR`, `MaxListenersExceededWarning`, Rollup circular-dependency notices). Those are cleanup candidates for a later pass, but they do not invalidate the release-readiness work completed here.
 
 ## Context and Orientation
 
@@ -76,7 +85,7 @@ The second milestone validates the whole workspace without relying on Nx cache. 
 
 The third milestone organizes the current work into reviewable commits. Start by inspecting the changed file set and grouping files by intent. The intended commit boundaries are: repository identity and release-flow cleanup, core/parser groundwork, and `promat-action` implementation plus tests and living-plan docs. These boundaries may be adjusted slightly if a file is mechanically required in another commit, but the principle is to avoid one giant commit. Use ordinary `git add` and `git commit` commands; do not reset or discard anything. After each commit, update the `Progress` and `Artifacts and Notes` sections with the commit hash and message.
 
-The final milestone updates this ExecPlan so a novice can restart from it and know exactly what was done, how it was verified, and what the resulting commit stack looks like. Record final command output, commit hashes, and any residual warnings or follow-up items.
+The final milestone updates this ExecPlan so a novice can restart from it and know exactly what was done, how it was verified, and what the resulting commit stack looks like. That milestone is now complete. The resulting branch tip is `119a13f`, the worktree is clean, and the preserved commit stack is recorded below in `Artifacts and Notes`.
 
 ## Concrete Steps
 
@@ -136,7 +145,7 @@ The commit-shaping step must be done carefully because the repository starts dir
 
 ## Artifacts and Notes
 
-Evidence captured during the pass so far:
+Evidence captured during the completed pass:
 
     pnpm exec vitest run --config vitest.config.ts --project promat-action
     ✓ |promat-action| test/index.test.ts (6 tests)
@@ -147,7 +156,14 @@ Evidence captured during the pass so far:
     NX   Successfully ran targets lint, typecheck, test, build for 3 projects
     NX   Nx detected flaky tasks: promat-action:typecheck, core:typecheck, core:lint, parser:typecheck
 
-This section must be extended during the pass with the final uncached workspace transcript and the commit hashes created.
+    git log --oneline --decorate -n 6
+    119a13f (HEAD -> main) docs: prepare promat release flow and plans
+    c16a481 feat(action): add promat GitHub Action workspace
+    24464f7 feat(parser,core): add promat section parsing and markdown transform
+    8a8fe4a feat(core): enhance error reporting in unified pipeline
+
+    git status --short --branch
+    ## main...origin/main [ahead 10]
 
 ## Interfaces and Dependencies
 
@@ -166,4 +182,4 @@ In `packages/core/src/remark-promat.ts`, the module must continue exporting the 
 
 ## Revision Note
 
-Initial version created on 2026-03-06 to drive the agreed next four steps after the `promat-action` uncached test repair. This revision exists because the user asked for a new living ExecPlan in `ai/plans/` and asked that implementation follow that plan rather than proceeding without one.
+Initial version created on 2026-03-06 to drive the agreed next four steps after the `promat-action` uncached test repair. Final revision updated on 2026-03-06 after the warning cleanup, uncached validation, and commit-shaping work completed so the document now records the exact resulting commit stack and final validation evidence.
