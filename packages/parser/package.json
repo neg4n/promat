@@ -2,6 +2,7 @@
   "name": "@promat/parser",
   "version": "0.1.0",
   "description": "Promat DSL parser library",
+  "private": true,
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.esm.js",
@@ -24,9 +25,6 @@
     "lint": "biome check .",
     "typecheck": "tsc --project tsconfig.build.json --noEmit",
     "attw": "attw --pack ."
-  },
-  "publishConfig": {
-    "access": "public"
   },
   "dependencies": {
     "chevrotain": "^11.0.0"

@@ -59,7 +59,10 @@ const parseLineTokens = (
   }
 
   let index = 0
-  const first = tokens[index]!
+  const first = tokens[index]
+  if (!first) {
+    return {}
+  }
 
   if (first.tokenType !== BareValue) {
     return {
@@ -91,7 +94,18 @@ const parseLineTokens = (
   }
 
   while (index < tokens.length) {
-    const pipeToken = tokens[index]!
+    const pipeToken = tokens[index]
+    if (!pipeToken) {
+      return {
+        error: {
+          kind: 'spec-parse',
+          message: 'Expected "|" before key=value pair.',
+          sectionType,
+          sectionId,
+          location: makeLocation(first.startOffset, lineNumber, first.startColumn),
+        },
+      }
+    }
     if (pipeToken.tokenType !== Pipe) {
       return {
         error: {
@@ -117,7 +131,18 @@ const parseLineTokens = (
       }
     }
 
-    const keyToken = tokens[index]!
+    const keyToken = tokens[index]
+    if (!keyToken) {
+      return {
+        error: {
+          kind: 'spec-parse',
+          message: 'Expected key identifier after "|".',
+          sectionType,
+          sectionId,
+          location: makeLocation(pipeToken.startOffset, lineNumber, pipeToken.startColumn),
+        },
+      }
+    }
     if (keyToken.tokenType !== BareValue) {
       return {
         error: {
@@ -162,7 +187,18 @@ const parseLineTokens = (
       }
     }
 
-    const valueToken = tokens[index]!
+    const valueToken = tokens[index]
+    if (!valueToken) {
+      return {
+        error: {
+          kind: 'spec-parse',
+          message: 'Expected value after "=".',
+          sectionType,
+          sectionId,
+          location: makeLocation(keyToken.startOffset, lineNumber, keyToken.startColumn),
+        },
+      }
+    }
     const isString = valueToken.tokenType === StringLiteral
     const isBare = valueToken.tokenType === BareValue
     if (!isString && !isBare) {
@@ -220,7 +256,10 @@ export const parseSpecBlock = (
     const lexResult = specLexer.tokenize(trimmed)
 
     if (lexResult.errors.length > 0) {
-      const lexError = lexResult.errors[0]!
+      const lexError = lexResult.errors[0]
+      if (!lexError) {
+        continue
+      }
       errors.push({
         kind: 'spec-lex',
         message: lexError.message,

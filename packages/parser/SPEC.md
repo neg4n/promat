@@ -21,6 +21,17 @@ Each promat‑managed section has:
 
 - `<section-type>`: `badges` | `contributors` | `install` | `license` | `related-projects`
 - `<section-id>`: any identifier you choose (no spaces), used to pair spec and region.
+- Optional flags: `dynamic=true` to mark sections that should be re-checked every run.
+- HTML comments must have whitespace after `<!--` and before `-->`.
+- Trailing empty lines in the spec block are automatically trimmed.
+
+Example with dynamic sections:
+
+```md
+<!-- promat:spec:badges status dynamic=true
+badge|id=ci|type=github-actions|owner=promat-org|repo=promat|workflow=ci.yml
+-->
+```
 
 ### 1.2 Content region
 
@@ -32,6 +43,7 @@ Each promat‑managed section has:
 
 - Type and id must match the spec block exactly.
 - Everything between `begin` and `end` is owned by promat.
+- HTML comments must have whitespace after `<!--` and before `-->`.
 
 ---
 

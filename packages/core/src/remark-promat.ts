@@ -1,94 +1,82 @@
 import {
+  makeSpecKey,
   type PromatError,
   type PromatSectionType,
+  parsePromatComment,
   parseSpecBlock,
-  toSectionType,
 } from '@promat/parser'
+import type { Root } from 'mdast'
+import { fromMarkdown } from 'mdast-util-from-markdown'
+import { gfmFromMarkdown, gfmToMarkdown } from 'mdast-util-gfm'
+import { toMarkdown } from 'mdast-util-to-markdown'
+import { gfm } from 'micromark-extension-gfm'
 import type { Plugin } from 'unified'
-import type { Literal, Node, Parent, Point } from 'unist'
-import { visit } from 'unist-util-visit'
+import type { Node, Parent, Point } from 'unist'
+import { html, type PromatHtml, type PromatHtmlResult } from './html'
 
 export type PromatRemarkOptions = Readonly<{
+  onSection: PromatSectionHandler
   onError?: (error: PromatError) => void
 }>
 
 type ParsedSpec = ReturnType<typeof parseSpecBlock>
 
+export type PromatSectionSpec = Readonly<{
+  sectionType: PromatSectionType
+  sectionId: string
+  specText: string
+  dynamic: boolean
+  entries: ParsedSpec['entries']
+  errors: ParsedSpec['errors']
+}>
+
+export type PromatSectionContent = string | Node | ReadonlyArray<Node> | PromatHtmlResult
+
+export type PromatSectionResult =
+  | Readonly<{ action: 'keep' }>
+  | Readonly<{ action: 'remove' }>
+  | Readonly<{ action: 'replace'; content: PromatSectionContent }>
+
+export type PromatSectionContext = Readonly<{
+  sectionType: PromatSectionType
+  sectionId: string
+  spec?: PromatSectionSpec
+  previous: Readonly<{
+    nodes: ReadonlyArray<Node>
+    markdown: string
+  }>
+  html: PromatHtml
+  keep: () => PromatSectionResult
+  remove: () => PromatSectionResult
+  replace: (content: PromatSectionContent) => PromatSectionResult
+}>
+
+export type PromatSectionHandler = (
+  context: PromatSectionContext
+) =>
+  | Promise<PromatSectionResult | PromatSectionContent | undefined>
+  | PromatSectionResult
+  | PromatSectionContent
+  | undefined
+
 type PromatSpecEntry = Readonly<{
   sectionType: PromatSectionType
   sectionId: string
+  specText: string
   parsed: ParsedSpec
+  dynamic: boolean
 }>
-
-type PromatComment =
-  | Readonly<{
-      kind: 'spec'
-      sectionType: PromatSectionType
-      sectionId: string
-      specText: string
-    }>
-  | Readonly<{
-      kind: 'begin' | 'end'
-      sectionType: PromatSectionType
-      sectionId: string
-    }>
-
-const COMMENT_PATTERN = /^<!--([\s\S]*?)-->$/
-const HEADER_PATTERN = /^promat:(spec|begin|end):([a-z-]+)\s+([^\s]+)\s*$/
-
-const makeSpecKey = (sectionType: PromatSectionType, sectionId: string): string =>
-  `${sectionType}:${sectionId}`
-
-const parsePromatComment = (value: string): PromatComment | undefined => {
-  const match = COMMENT_PATTERN.exec(value)
-  if (!match) {
-    return undefined
-  }
-
-  const inner = match[1] ?? ''
-  const lines = inner.split(/\r?\n/)
-  const headerLine = lines[0]?.trim() ?? ''
-  const headerMatch = HEADER_PATTERN.exec(headerLine)
-  if (!headerMatch) {
-    return undefined
-  }
-
-  const [, kind, rawType, sectionId] = headerMatch
-  if (!rawType || !sectionId) {
-    return undefined
-  }
-  const sectionType = toSectionType(rawType)
-  if (!sectionType) {
-    return undefined
-  }
-
-  if (kind === 'spec') {
-    const specText = lines.slice(1).join('\n')
-    return {
-      kind: 'spec',
-      sectionType,
-      sectionId,
-      specText,
-    }
-  }
-
-  return {
-    kind: kind as 'begin' | 'end',
-    sectionType,
-    sectionId,
-  }
-}
 
 const reportSpecErrors = (
   parsed: ParsedSpec,
-  options: PromatRemarkOptions | undefined,
+  options: PromatRemarkOptions,
   file: { message: (reason: string, place?: Point) => unknown },
   sectionType: PromatSectionType,
   sectionId: string,
   nodePosition?: { start: Point; end?: Point }
-): void => {
+) => {
   for (const error of parsed.errors) {
-    options?.onError?.(error)
+    options.onError?.(error)
 
     const reason = `Promat spec error in ${sectionType} ${sectionId}: ${error.message}`
 
@@ -142,51 +130,79 @@ const reportSpecErrors = (
   }
 }
 
-type TextNode = Literal & {
-  type: 'text'
-  value: string
-}
-
-const makeTextNode = (value: string): TextNode => ({
-  type: 'text',
-  value,
-})
-
-const makeParagraph = (value: string): Parent => ({
-  type: 'paragraph',
-  children: [makeTextNode(value)],
-})
-
-const buildPlaceholderNodes = (
-  label: string,
-  sectionId: string,
-  parsed?: ParsedSpec
-): ReadonlyArray<Node> => {
-  const entries = parsed?.entries.length ?? 0
-  const errors = parsed?.errors.length ?? 0
-  const lines = [`Promat ${label} placeholder for "${sectionId}".`, `Entries: ${entries}.`]
-
-  if (!parsed) {
-    lines.push('Spec block missing; output generated with defaults.')
+const parseMarkdownNodes = (markdown: string): ReadonlyArray<Node> => {
+  if (!markdown.trim()) {
+    return []
   }
 
-  if (errors > 0) {
-    lines.push(`Spec errors: ${errors}.`)
-  }
+  const tree = fromMarkdown(markdown, {
+    extensions: [gfm()],
+    mdastExtensions: [gfmFromMarkdown()],
+  }) as Root
 
-  return lines.map(makeParagraph)
+  return tree.children as Node[]
 }
 
-const placeholderRenderers: Record<
-  PromatSectionType,
-  (sectionId: string, parsed?: ParsedSpec) => ReadonlyArray<Node>
-> = {
-  badges: (sectionId, parsed) => buildPlaceholderNodes('badges', sectionId, parsed),
-  contributors: (sectionId, parsed) => buildPlaceholderNodes('contributors', sectionId, parsed),
-  install: (sectionId, parsed) => buildPlaceholderNodes('install', sectionId, parsed),
-  license: (sectionId, parsed) => buildPlaceholderNodes('license', sectionId, parsed),
-  'related-projects': (sectionId, parsed) =>
-    buildPlaceholderNodes('related-projects', sectionId, parsed),
+const toMarkdownString = (nodes: ReadonlyArray<Node>): string => {
+  if (nodes.length === 0) {
+    return ''
+  }
+
+  const root: Root = {
+    type: 'root',
+    children: nodes as Root['children'],
+  }
+
+  return toMarkdown(root, {
+    extensions: [gfmToMarkdown()],
+  })
+}
+
+const isNode = (value: unknown): value is Node => {
+  return !!value && typeof value === 'object' && !Array.isArray(value) && 'type' in value
+}
+
+const normalizeResult = (
+  result: PromatSectionResult | PromatSectionContent | undefined,
+  context: PromatSectionContext
+): PromatSectionResult => {
+  if (!result) {
+    return context.keep()
+  }
+
+  if (typeof result === 'string' || Array.isArray(result) || isNode(result)) {
+    return context.replace(result as PromatSectionContent)
+  }
+
+  return result as PromatSectionResult
+}
+
+const flattenNodes = (value: PromatSectionContent): ReadonlyArray<Node> => {
+  if (Array.isArray(value)) {
+    const flattened: Node[] = []
+    for (const entry of value) {
+      if (Array.isArray(entry)) {
+        flattened.push(...(entry as Node[]))
+      } else {
+        flattened.push(entry as Node)
+      }
+    }
+    return flattened
+  }
+
+  if (typeof value === 'string') {
+    return parseMarkdownNodes(value)
+  }
+
+  return [value as Node]
+}
+
+const normalizeContent = (content: PromatSectionContent): ReadonlyArray<Node> => {
+  if (typeof content === 'string') {
+    return parseMarkdownNodes(content)
+  }
+
+  return flattenNodes(content)
 }
 
 const findMatchingEnd = (
@@ -194,10 +210,10 @@ const findMatchingEnd = (
   startIndex: number,
   sectionType: PromatSectionType,
   sectionId: string
-): number => {
+) => {
   for (let index = startIndex; index < children.length; index += 1) {
     const node = children[index]
-    if (!node || node.type !== 'html') {
+    if (node?.type !== 'html') {
       continue
     }
 
@@ -219,18 +235,100 @@ const findMatchingEnd = (
   return -1
 }
 
-const processParent = (
+const findMatchingBegin = (
+  children: ReadonlyArray<Node>,
+  startIndex: number,
+  sectionType: PromatSectionType,
+  sectionId: string
+) => {
+  for (let index = startIndex; index < children.length; index += 1) {
+    const node = children[index]
+    if (node?.type !== 'html') {
+      continue
+    }
+
+    const htmlNode = node as { value?: string }
+    if (typeof htmlNode.value !== 'string') {
+      continue
+    }
+
+    const comment = parsePromatComment(htmlNode.value)
+    if (!comment || comment.kind !== 'begin') {
+      continue
+    }
+
+    if (comment.sectionType === sectionType && comment.sectionId === sectionId) {
+      return index
+    }
+  }
+
+  return -1
+}
+
+const collectSpecs = (
   parent: Parent,
   specs: Map<string, PromatSpecEntry>,
-  file: { message: (message: string) => void }
-): void => {
+  file: { message: (reason: string, place?: Point) => unknown },
+  options: PromatRemarkOptions
+) => {
+  const children = parent.children as Node[]
+
+  for (let index = 0; index < children.length; index += 1) {
+    const node = children[index]
+
+    if (node?.type === 'html') {
+      const htmlNode = node as { value?: string; position?: { start: Point; end?: Point } }
+      if (typeof htmlNode.value === 'string') {
+        const comment = parsePromatComment(htmlNode.value)
+        if (comment?.kind === 'spec') {
+          const beginIndex = findMatchingBegin(
+            children,
+            index + 1,
+            comment.sectionType,
+            comment.sectionId
+          )
+          const specNodes = beginIndex === -1 ? [] : children.slice(index + 1, beginIndex)
+          const specText = toMarkdownString(specNodes).trim()
+          const parsed = parseSpecBlock(specText, comment.sectionType, comment.sectionId)
+
+          reportSpecErrors(
+            parsed,
+            options,
+            file,
+            comment.sectionType,
+            comment.sectionId,
+            htmlNode.position
+          )
+          specs.set(makeSpecKey(comment.sectionType, comment.sectionId), {
+            sectionType: comment.sectionType,
+            sectionId: comment.sectionId,
+            specText,
+            parsed,
+            dynamic: comment.dynamic,
+          })
+        }
+      }
+    }
+
+    if (node && typeof node === 'object' && 'children' in node) {
+      collectSpecs(node as Parent, specs, file, options)
+    }
+  }
+}
+
+const processParent = async (
+  parent: Parent,
+  specs: Map<string, PromatSpecEntry>,
+  file: { message: (message: string) => void },
+  options: PromatRemarkOptions
+) => {
   const children = parent.children as Node[]
   let index = 0
 
   while (index < children.length) {
     const node = children[index]
 
-    if (node && node.type === 'html') {
+    if (node?.type === 'html') {
       const htmlNode = node as { value?: string }
       if (typeof htmlNode.value === 'string') {
         const comment = parsePromatComment(htmlNode.value)
@@ -244,23 +342,52 @@ const processParent = (
           if (endIndex !== -1) {
             const specKey = makeSpecKey(comment.sectionType, comment.sectionId)
             const specEntry = specs.get(specKey)
-            if (!specEntry) {
-              file.message(
-                `Promat spec block missing for ${comment.sectionType} ${comment.sectionId}.`
-              )
-            }
-
-            const placeholder = placeholderRenderers[comment.sectionType](
-              comment.sectionId,
-              specEntry?.parsed
-            )
 
             const insertIndex = index + 1
             const deleteCount = endIndex - insertIndex
-            children.splice(insertIndex, deleteCount, ...placeholder)
+            const previousNodes = children.slice(insertIndex, endIndex)
 
-            const newEndIndex = insertIndex + placeholder.length
-            index = newEndIndex + 1
+            const spec = specEntry
+              ? {
+                  sectionType: specEntry.sectionType,
+                  sectionId: specEntry.sectionId,
+                  specText: specEntry.specText,
+                  dynamic: specEntry.dynamic,
+                  entries: specEntry.parsed.entries,
+                  errors: specEntry.parsed.errors,
+                }
+              : undefined
+
+            const context: PromatSectionContext = {
+              sectionType: comment.sectionType,
+              sectionId: comment.sectionId,
+              ...(spec ? { spec } : {}),
+              previous: {
+                nodes: previousNodes,
+                markdown: toMarkdownString(previousNodes),
+              },
+              html,
+              keep: () => ({ action: 'keep' }),
+              remove: () => ({ action: 'remove' }),
+              replace: content => ({ action: 'replace', content }),
+            }
+
+            const resolved = normalizeResult(await options.onSection(context), context)
+
+            if (resolved.action === 'replace') {
+              const replacement = normalizeContent(resolved.content)
+              children.splice(insertIndex, deleteCount, ...replacement)
+              index = insertIndex + replacement.length + 1
+              continue
+            }
+
+            if (resolved.action === 'remove') {
+              children.splice(insertIndex, deleteCount)
+              index = insertIndex + 1
+              continue
+            }
+
+            index = endIndex + 1
             continue
           }
         }
@@ -268,46 +395,24 @@ const processParent = (
     }
 
     if (node && typeof node === 'object' && 'children' in node) {
-      processParent(node as Parent, specs, file)
+      await processParent(node as Parent, specs, file, options)
     }
 
     index += 1
   }
 }
 
-export const remarkPromat: Plugin<[PromatRemarkOptions?]> = options => {
-  return (tree, file) => {
+export const remarkPromat: Plugin<[PromatRemarkOptions]> = options => {
+  if (!options?.onSection) {
+    throw new Error('remarkPromat requires an onSection callback.')
+  }
+
+  return async (tree, file) => {
     const specs = new Map<string, PromatSpecEntry>()
 
-    visit(tree, 'html', node => {
-      const htmlNode = node as { value?: string; position?: { start: Point; end?: Point } }
-      if (typeof htmlNode.value !== 'string') {
-        return
-      }
-
-      const comment = parsePromatComment(htmlNode.value)
-      if (!comment || comment.kind !== 'spec') {
-        return
-      }
-
-      const parsed = parseSpecBlock(comment.specText, comment.sectionType, comment.sectionId)
-      reportSpecErrors(
-        parsed,
-        options,
-        file,
-        comment.sectionType,
-        comment.sectionId,
-        htmlNode.position
-      )
-      specs.set(makeSpecKey(comment.sectionType, comment.sectionId), {
-        sectionType: comment.sectionType,
-        sectionId: comment.sectionId,
-        parsed,
-      })
-    })
-
     if (tree && typeof tree === 'object' && 'children' in tree) {
-      processParent(tree as Parent, specs, file)
+      collectSpecs(tree as Parent, specs, file, options)
+      await processParent(tree as Parent, specs, file, options)
     }
   }
 }

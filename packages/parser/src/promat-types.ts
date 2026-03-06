@@ -29,6 +29,20 @@ export type PromatError = Readonly<{
   cause?: Error
 }>
 
+export type PromatComment =
+  | Readonly<{
+      kind: 'spec'
+      sectionType: PromatSectionType
+      sectionId: string
+      specText: string
+      dynamic: boolean
+    }>
+  | Readonly<{
+      kind: 'begin' | 'end'
+      sectionType: PromatSectionType
+      sectionId: string
+    }>
+
 export const PROMAT_SECTION_TYPES: ReadonlyArray<PromatSectionType> = [
   'badges',
   'contributors',
@@ -39,3 +53,6 @@ export const PROMAT_SECTION_TYPES: ReadonlyArray<PromatSectionType> = [
 
 export const toSectionType = (value: string): PromatSectionType | undefined =>
   PROMAT_SECTION_TYPES.find(type => type === value)
+
+export const makeSpecKey = (sectionType: PromatSectionType, sectionId: string): string =>
+  `${sectionType}:${sectionId}`

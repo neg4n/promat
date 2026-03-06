@@ -1,5 +1,141 @@
-import { parseSpecBlock } from '@promat/parser'
+import { makeSpecKey, parsePromatComment, parseSpecBlock } from '@promat/parser'
 import { describe, expect, it } from 'vitest'
+
+describe('parsePromatComment', () => {
+  it('parses spec comments with content', () => {
+    const comment = [
+      '<!-- promat:spec:badges top',
+      'badge|variant=github-license|repository=owner/repo',
+      'badge|variant=npm-downloads|package=@scope/pkg',
+      '-->',
+    ].join('\n')
+
+    const result = parsePromatComment(comment)
+
+    expect(result).toEqual({
+      kind: 'spec',
+      sectionType: 'badges',
+      sectionId: 'top',
+      specText:
+        'badge|variant=github-license|repository=owner/repo\nbadge|variant=npm-downloads|package=@scope/pkg',
+      dynamic: false,
+    })
+  })
+
+  it('parses dynamic spec comments', () => {
+    const comment = [
+      '<!-- promat:spec:badges top dynamic=true',
+      'badge|variant=github-license|repository=owner/repo',
+      '-->',
+    ].join('\n')
+
+    const result = parsePromatComment(comment)
+
+    expect(result).toEqual({
+      kind: 'spec',
+      sectionType: 'badges',
+      sectionId: 'top',
+      specText: 'badge|variant=github-license|repository=owner/repo',
+      dynamic: true,
+    })
+  })
+
+  it('parses begin comments', () => {
+    const comment = '<!-- promat:begin:badges top -->'
+    const result = parsePromatComment(comment)
+
+    expect(result).toEqual({
+      kind: 'begin',
+      sectionType: 'badges',
+      sectionId: 'top',
+    })
+  })
+
+  it('parses end comments', () => {
+    const comment = '<!-- promat:end:install main-install -->'
+    const result = parsePromatComment(comment)
+
+    expect(result).toEqual({
+      kind: 'end',
+      sectionType: 'install',
+      sectionId: 'main-install',
+    })
+  })
+
+  it('parses all valid section types', () => {
+    const sectionTypes = ['badges', 'contributors', 'install', 'license', 'related-projects']
+
+    for (const sectionType of sectionTypes) {
+      const comment = `<!-- promat:begin:${sectionType} test -->`
+      const result = parsePromatComment(comment)
+
+      expect(result?.sectionType).toBe(sectionType)
+    }
+  })
+
+  it('returns undefined for non-HTML comments', () => {
+    expect(parsePromatComment('not a comment')).toBeUndefined()
+    expect(parsePromatComment('<!-- normal comment -->')).toBeUndefined()
+    expect(parsePromatComment('<!-- promat:invalid:badges top -->')).toBeUndefined()
+  })
+
+  it('returns undefined for invalid section types', () => {
+    const comment = '<!-- promat:spec:invalid-type top\ncontent\n-->'
+    expect(parsePromatComment(comment)).toBeUndefined()
+  })
+
+  it('returns undefined for malformed headers', () => {
+    expect(parsePromatComment('<!-- promat:spec:badges -->')).toBeUndefined()
+    expect(parsePromatComment('<!-- promat:spec -->')).toBeUndefined()
+    expect(parsePromatComment('<!--promat:spec:badges top-->')).toBeUndefined()
+  })
+
+  it('returns undefined for section IDs with spaces', () => {
+    expect(parsePromatComment('<!-- promat:spec:badges top section -->')).toBeUndefined()
+    expect(parsePromatComment('<!-- promat:begin:badges main badges -->')).toBeUndefined()
+    expect(parsePromatComment('<!-- promat:end:install main install -->')).toBeUndefined()
+  })
+
+  it('accepts section IDs without spaces', () => {
+    expect(parsePromatComment('<!-- promat:spec:badges top-section -->')).toBeDefined()
+    expect(parsePromatComment('<!-- promat:begin:badges main_badges -->')).toBeDefined()
+    expect(parsePromatComment('<!-- promat:end:install main-install -->')).toBeDefined()
+    expect(parsePromatComment('<!-- promat:spec:badges top123 -->')).toBeDefined()
+  })
+
+  it('handles CRLF line endings', () => {
+    const comment = '<!-- promat:spec:badges top\r\nline1\r\nline2\r\n-->'
+    const result = parsePromatComment(comment)
+
+    expect(result?.kind).toBe('spec')
+    if (result?.kind === 'spec') {
+      expect(result.specText).toContain('line1')
+      expect(result.specText).toContain('line2')
+    }
+  })
+})
+
+describe('makeSpecKey', () => {
+  it('creates unique keys for different sections', () => {
+    expect(makeSpecKey('badges', 'top')).toBe('badges:top')
+    expect(makeSpecKey('install', 'main')).toBe('install:main')
+    expect(makeSpecKey('contributors', 'contrib-1')).toBe('contributors:contrib-1')
+  })
+
+  it('creates different keys for different section IDs', () => {
+    const key1 = makeSpecKey('badges', 'top')
+    const key2 = makeSpecKey('badges', 'bottom')
+
+    expect(key1).not.toBe(key2)
+  })
+
+  it('creates different keys for different section types', () => {
+    const key1 = makeSpecKey('badges', 'main')
+    const key2 = makeSpecKey('install', 'main')
+
+    expect(key1).not.toBe(key2)
+  })
+})
 
 describe('parseSpecBlock', () => {
   it('parses config and entry lines with quoted values', () => {
@@ -17,19 +153,19 @@ describe('parseSpecBlock', () => {
 
     const [config, ciBadge, npmBadge] = result.entries
 
-    expect(config!.kind).toBe('config')
-    expect(config!.params['heading']).toBe('Status')
-    expect(config!.params['layout']).toBe('row')
+    expect(config?.kind).toBe('config')
+    expect(config?.params.heading).toBe('Status')
+    expect(config?.params.layout).toBe('row')
 
-    expect(ciBadge!.kind).toBe('badge')
-    expect(ciBadge!.params['id']).toBe('ci')
-    expect(ciBadge!.params['type']).toBe('github-actions')
-    expect(ciBadge!.params['workflow']).toBe('ci.yml')
-    expect(ciBadge!.params['label']).toBe('CI status')
+    expect(ciBadge?.kind).toBe('badge')
+    expect(ciBadge?.params.id).toBe('ci')
+    expect(ciBadge?.params.type).toBe('github-actions')
+    expect(ciBadge?.params.workflow).toBe('ci.yml')
+    expect(ciBadge?.params.label).toBe('CI status')
 
-    expect(npmBadge!.kind).toBe('badge')
-    expect(npmBadge!.params['id']).toBe('npm-core')
-    expect(npmBadge!.params['package']).toBe('@promat/parser')
+    expect(npmBadge?.kind).toBe('badge')
+    expect(npmBadge?.params.id).toBe('npm-core')
+    expect(npmBadge?.params.package).toBe('@promat/parser')
   })
 })
 
@@ -48,14 +184,14 @@ describe('parseSpecBlock for different section types', () => {
     expect(result.errors).toHaveLength(0)
     expect(result.entries.length).toBe(5)
 
-    const config = result.entries[0]!
-    expect(config.kind).toBe('config')
-    expect(config.params['package']).toBe('@promat/parser')
+    const config = result.entries[0]
+    expect(config?.kind).toBe('config')
+    expect(config?.params.package).toBe('@promat/parser')
 
     const pnpmManager = result.entries.find(
-      entry => entry.kind === 'manager' && entry.params['tool'] === 'pnpm'
+      entry => entry.kind === 'manager' && entry.params.tool === 'pnpm'
     )
-    expect(pnpmManager?.params['flags']).toBe('-D')
+    expect(pnpmManager?.params.flags).toBe('-D')
   })
 
   it('parses related-projects items including auto source', () => {
@@ -70,9 +206,9 @@ describe('parseSpecBlock for different section types', () => {
     expect(result.errors).toHaveLength(0)
     expect(result.entries.length).toBe(3)
 
-    const autoSource = result.entries.find(entry => entry.params['mode'] === 'auto')
-    expect(autoSource?.params['owner']).toBe('promat-org')
-    expect(autoSource?.params['topic']).toBe('promat')
+    const autoSource = result.entries.find(entry => entry.params.mode === 'auto')
+    expect(autoSource?.params.owner).toBe('promat-org')
+    expect(autoSource?.params.topic).toBe('promat')
   })
 
   it('parses contributors and license configs', () => {
@@ -88,10 +224,10 @@ describe('parseSpecBlock for different section types', () => {
 
     expect(contributors.errors).toHaveLength(0)
     expect(contributors.entries).toHaveLength(1)
-    expect(contributors.entries[0]?.params['owner']).toBe('promat-org')
+    expect(contributors.entries[0]?.params.owner).toBe('promat-org')
 
     expect(license.errors).toHaveLength(0)
-    expect(license.entries[0]?.params['license']).toBe('MIT')
+    expect(license.entries[0]?.params.license).toBe('MIT')
   })
 
   it('reports parse errors for malformed lines but continues', () => {
@@ -153,8 +289,8 @@ describe('parseSpecBlock quoted values and escaping', () => {
 
     expect(result.errors).toHaveLength(0)
     expect(result.entries).toHaveLength(1)
-    expect(result.entries[0]?.params['label']).toBe('CI | status = stable')
-    expect(result.entries[0]?.params['href']).toBe('https://example.com/?a=b|c')
+    expect(result.entries[0]?.params.label).toBe('CI | status = stable')
+    expect(result.entries[0]?.params.href).toBe('https://example.com/?a=b|c')
   })
 
   it('unescapes \\" and \\\\ inside quoted values', () => {
@@ -163,22 +299,22 @@ describe('parseSpecBlock quoted values and escaping', () => {
     )
 
     expect(result.errors).toHaveLength(0)
-    expect(result.entries[0]?.params['title']).toBe('Promat "official" CLI')
-    expect(result.entries[0]?.params['path']).toBe('C:\\Tools\\promat')
+    expect(result.entries[0]?.params.title).toBe('Promat "official" CLI')
+    expect(result.entries[0]?.params.path).toBe('C:\\Tools\\promat')
   })
 
   it('keeps unknown escape sequences intact', () => {
     const result = parse('badge|id=ci|label="a\\\\n b"')
 
     expect(result.errors).toHaveLength(0)
-    expect(result.entries[0]?.params['label']).toBe('a\\n b')
+    expect(result.entries[0]?.params.label).toBe('a\\n b')
   })
 
   it('supports empty quoted values', () => {
     const result = parse('badge|id=ci|label=""')
 
     expect(result.errors).toHaveLength(0)
-    expect(result.entries[0]?.params['label']).toBe('')
+    expect(result.entries[0]?.params.label).toBe('')
   })
 })
 
@@ -189,7 +325,7 @@ describe('parseSpecBlock key handling', () => {
     const result = parse('badge|id=ci|label=old|label=new')
 
     expect(result.errors).toHaveLength(0)
-    expect(result.entries[0]?.params['label']).toBe('new')
+    expect(result.entries[0]?.params.label).toBe('new')
   })
 
   it('allows unknown keys', () => {
@@ -197,7 +333,7 @@ describe('parseSpecBlock key handling', () => {
 
     expect(result.errors).toHaveLength(0)
     expect(result.entries[0]?.params['unknown-key']).toBe('1')
-    expect(result.entries[0]?.params['another']).toBe('two')
+    expect(result.entries[0]?.params.another).toBe('two')
   })
 })
 
@@ -235,7 +371,7 @@ describe('parseSpecBlock errors', () => {
     const result = parse(specText)
 
     expect(result.entries).toHaveLength(1)
-    expect(result.entries[0]?.params['id']).toBe('ok')
+    expect(result.entries[0]?.params.id).toBe('ok')
     expect(result.errors).toHaveLength(1)
     expect(result.errors[0]?.kind).toBe('spec-lex')
     expect(result.errors[0]?.location?.line).toBe(1)

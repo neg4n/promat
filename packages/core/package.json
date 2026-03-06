@@ -2,6 +2,7 @@
   "name": "@promat/core",
   "version": "0.1.0",
   "description": "Core remark-core functionality",
+  "private": true,
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.esm.js",
@@ -25,15 +26,18 @@
     "typecheck": "tsc --project tsconfig.build.json --noEmit",
     "attw": "attw --pack ."
   },
-  "publishConfig": {
-    "access": "public"
-  },
   "dependencies": {
     "@promat/parser": "workspace:*",
+    "htm": "^3.1.1",
+    "mdast-util-from-markdown": "^2.0.2",
+    "mdast-util-gfm": "^3.0.0",
+    "mdast-util-to-markdown": "^2.1.2",
+    "micromark-extension-gfm": "^3.0.0",
     "unified": "^11.0.0",
     "unist-util-visit": "^5.0.0"
   },
   "devDependencies": {
+    "@types/mdast": "^4.0.4",
     "@types/unist": "^3.0.3",
     "remark-gfm": "^4.0.0",
     "remark-parse": "^11.0.0",

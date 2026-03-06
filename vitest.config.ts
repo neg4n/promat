@@ -61,6 +61,26 @@ export default defineConfig({
           },
         },
       },
+      {
+        test: {
+          ...sharedTestOptions,
+          name: 'promat-action',
+          root: nxAwarePath('./packages/promat-action', import.meta.url),
+          include: ['test/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
+          exclude: ['node_modules', 'dist'],
+          typecheck: {
+            enabled: true,
+            tsconfig: './packages/promat-action/tsconfig.json',
+          },
+        },
+        resolve: {
+          alias: {
+            '@promat/core': nxAwarePath('./packages/core/src', import.meta.url),
+            '@promat/parser': nxAwarePath('./packages/parser/src', import.meta.url),
+            '@promat/promat-action': nxAwarePath('./packages/promat-action/src', import.meta.url),
+          },
+        },
+      },
     ],
   },
 })
