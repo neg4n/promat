@@ -1,268 +1,132 @@
-# Good TypeScript Libraries Template
+# Promat
 
-An opinionated production-ready TypeScript **monorepo** template with automated builds, testing, and releases powered by Nx.
+Promat is a programmatic markdown transformer for repositories that want generated README sections without giving up reviewable markdown.
 
-And believe me. **It is good.**
+The first production surface in this repository is a GitHub Action that manages badge sections. A repository owner writes a small Promat spec inside HTML comments, Promat regenerates the owned section, and GitHub Actions opens a pull request when the generated badge output changes.
 
-> [!IMPORTANT]
-> Looking for a simpler, non-monorepo template without **nx** but same features?  
-> [Check out `good-typescript-library-template`!](https://github.com/neg4n/good-typescript-library-template)
+## What Promat does today
 
-<img width="380" src="https://github.com/user-attachments/assets/e3ecf54c-13c4-4baa-a253-d2861d4bf4e9" />
+- Manages badge sections inside Markdown files.
+- Treats the Promat spec as the source of truth and the generated block as owned output.
+- Fails loudly when someone edits generated content directly without changing the spec.
+- Opens pull requests with regenerated README content instead of pushing silent changes to default branches.
+- Ships as a JavaScript GitHub Action bundle committed in-repo and intended to be pinned by full commit SHA.
 
+## Scope of the first production release
 
+Promat v0 is intentionally narrow.
 
-## Features
+- Supported managed section type: `badges`
+- Unsupported section types fail the action instead of writing placeholder content.
+- Parser and core stay as internal workspace packages in this repository.
+- npm publication is not part of the first release path.
+- GitHub App hosting is intentionally out of scope.
 
-- 🧭 **Nx-powered Monorepo** – multiple libraries under `packages/*` with intelligent task orchestration
-    - ⚡ **Affected-only CI** – lint, typecheck, test, build run only for changed packages
-    - 💾 **Local & remote caching** – skip redundant work across runs
-    - 🚀 **Independent releases** – per-package versioning with conventional commits
-    - 📊 **Project graph awareness** – understands package dependencies
-- 📦 **Dual Package Support** – Rollup outputs CommonJS and ESM builds per package
-- 🛡️ **Type Safety** – Extremely strict TypeScript configuration (shared `tsconfig.base.json`)
-- 🔐 **Always up-to-date deps** – [Renovate](https://github.com/renovatebot/renovate) bot for CVE-aware automatic dependency updates
-- ✅ **Build Validation** – Uses `@arethetypeswrong/cli` to check package exports
-- 🧪 **Automated Testing** – Vitest workspace with per-package coverage PR comments
-- 🎨 **Code Quality** – Biome linting/formatting with pre-commit hooks
-- ⚙️ **CI/CD Pipeline** – GitHub Actions with workflow chaining (CI → Version → Publish)
-- 🔧 **One-Click Setup** – Automated repository configuration with `init.sh` script
-    - 🏛️ **Repository rulesets** - Branch protection with linear history and PR reviews
-    - 🚷 **Feature cleanup** - Disable wikis, projects, squash/merge commits
-    - 🔄 **Merge restrictions** - Rebase-only workflow at repository and ruleset levels
-    - 👑 **Admin bypass** - Repository administrators can bypass protection rules
-    - 🔍 **Actions verification** - Ensure GitHub Actions are enabled
-    - 🗝️ **Secrets validation** - Check and guide setup of required secrets
+## How a managed section works
 
-## Tech Stack
+A managed section uses three comment markers.
 
-- **Nx** - Orchestrates tasks, caching, and releases across packages
-- **TypeScript** - Strict configuration for type safety
-- **Rollup** - Builds both CommonJS and ESM formats per package
-- **Biome** - Fast linting and formatting
-- **Vitest** - Testing with coverage reports (workspace config)
-- **Husky** - Pre-commit hooks for code quality
-- **Nx Release** - Automated versioning/changelog + npm publishing
-- **pnpm** - Fast package management with Corepack
-- **GitHub Actions** - CI/CD pipeline (validation, versioning, publishing)
+1. `promat:spec` contains the declarative badge specification.
+2. `promat:begin` marks the start of generated content.
+3. `promat:end` marks the end of generated content.
 
+Promat owns the content between `begin` and `end`. If a human edits that generated region directly and the spec did not change, the action fails with drift detection instead of silently overwriting or adopting the edit.
 
-## Setup
+Example:
 
-### 1. Use the template
-
-Run this in your terminal _[GitHub CLI](https://cli.github.com) required_
-
-```bash
-gh repo create my-typescript-libraries --clone --template neg4n/good-typescript-libraries-template --private && cd my-typescript-libraries
+```md
+<!-- promat:spec:badges status dynamic=true
+static|label=Promat|message=Action-first
+static|label=Scope|message=Badges-v0
+-->
+<!-- promat:begin:badges status -->
+![Promat](https://img.shields.io/badge/Promat-Action--first-2ea44f)
+![Scope](https://img.shields.io/badge/Scope-Badges--v0-2ea44f)
+<!-- promat:end:badges status -->
 ```
 
-> [!NOTE]
-> Replace `my-typescript-libraries` with your new library name, you can also change the visibility of the newly created repo by passing `--public` instead of `--private`! Read more about possible options in [GitHub CLI documentation](https://cli.github.com/manual/gh_repo_create)
+`dynamic=true` means Promat recomputes the section every run. It does not mean humans may edit the generated block.
 
-#### Setup via GitHub web interface
+## GitHub Action usage
 
-If for some reason you can't run the mentioned commands in your terminal, click the "Use this template ▾" button below (or in the top right corner of the repository page)
+Promat is designed to be consumed from a release commit SHA, not a moving version tag.
 
-<a href="https://github.com/new?template_name=good-typescript-libraries-template&template_owner=neg4n">
-<img src="https://github.com/user-attachments/assets/784be0dd-530f-4135-b042-ab59dc9124a6" width="200" />
-</a>
+```yaml
+name: Refresh README badges
 
-### 2. Minimal Setup
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
 
-Run the initialization script to automatically configure your repository:
+jobs:
+  promat:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
 
-```bash
-# One-command setup
-./init.sh
+      - uses: neg4n/promat@YOUR_RELEASE_COMMIT_SHA
+        with:
+          readme: README.md
 ```
 
-This script will:
-- 🔒 **Create repository rulesets** for branch protection (linear history, PR reviews)
-- 🚫 **Disable unnecessary features** (wikis, projects, squash/merge commits)
-- ⚙️ **Configure merge settings** (rebase-only workflow at repository and ruleset levels)
-- 👤 **Grant admin bypass** permissions for repository administrators
-- 🔧 **Verify GitHub Actions** and validate repository configuration
-- 🔑 **Check required secrets** and provide setup instructions
+### Why full SHA pinning
 
-### 3. Required Secrets
+GitHub Actions are part of your supply chain. Promat’s release flow is built around a committed `packages/promat-action/dist` bundle, so consumers can pin an exact release commit instead of trusting a mutable tag such as `v0`.
 
-The script will guide you to set up these secrets if missing:
+## Local development
 
-**NPM_TOKEN** (for publishing):
-```bash
-# Generate NPM token with OTP for enhanced security
-pnpm token create --otp=<YOUR_OTP> --registry=https://registry.npmjs.org/
+Promat is a pnpm + Nx workspace.
 
-# Set the token as repository secret
-gh secret set NPM_TOKEN --body "your-npm-token-here"
-```
-
-**ACTIONS_BRANCH_PROTECTION_BYPASS** (for automated pushes from versioning workflow):
-```bash
-# Create Personal Access Token with 'repo' permissions
-# Visit: https://github.com/settings/personal-access-tokens/new
-
-# Set the PAT as repository secret
-gh secret set ACTIONS_BRANCH_PROTECTION_BYPASS --body "your-pat-token-here"
-```
-
-## Scripts
-
-| Command | Description |
-|---------|-------------|
-| `pnpm lint` | Biome lint across all packages |
-| `pnpm lint:fix` | Auto-fix lint issues |
-| `pnpm test` | Run Vitest across the workspace |
-| `pnpm test:coverage` | Vitest with coverage |
-| `pnpm typecheck` | TypeScript `--noEmit` across packages |
-| `pnpm build` | Rollup builds for every package |
-| `pnpm attw` | Run AreTheTypesWrong for all packages |
-| `pnpm release:dry` | Nx Release dry run |
-| `pnpm release:version` | Bump versions & changelogs, create tags |
-| `pnpm release:publish` | Publish tagged packages to npm |
-
-Per-package targets are also available, e.g. `pnpm nx run core:build`.
-
-## Adding a new package
-
-Use the built-in generator to scaffold a new package with all the template's features:
-
-```bash
-pnpm nx g @promat/tools:library --name=my-utils
-```
-
-### What the generator does
-
-1. **Creates package** at `packages/<name>/` with:
-   - `project.json` with Nx targets (build, lint, test, typecheck, attw)
-   - `package.json` with dual CJS/ESM exports and publishConfig
-   - `rollup.config.js` producing ESM, CJS, minified ESM, and bundled types
-   - `tsconfig.json` and `tsconfig.build.json`
-   - Placeholder `src/index.ts` and `test/index.test.ts`
-
-2. **Updates `vitest.config.ts`** — adds workspace entry with test config and alias
-
-3. **Updates CI workflow** — adds coverage report step to `.github/workflows/ci.yml`
-
-### Generator options
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `name` | string | — | Package name (required) |
-| `--description` | string | `""` | Package description for package.json |
-| `--skipCoverage` | boolean | `false` | Skip adding coverage report to CI |
-
-### Examples
-
-```bash
-pnpm nx g @promat/tools:library --name=utils --description="Utility functions"
-
-pnpm nx g @promat/tools:library --name=internal-tools --skipCoverage
-```
-
-After generating, add your exports to `packages/<name>/src/index.ts` and run `pnpm nx build <name>` to verify.
-
-## Changing the npm scope
-The default scope is `@promat`. To rename it (e.g. to `@my-libraries`), update these places:
-1. **nx.json** – set `"npmScope": "my-libraries"`.
-2. **tsconfig.base.json** – change the path alias to `"@my-libraries/*": ["packages/*/src/index.ts"]`.
-3. **Package names/import paths** – in each `packages/*/package.json` update `"name"` and `importPath` (if present) to the new scope; adjust any imports in code/tests (e.g. `import {...} from '@my-libraries/core'`).
-4. **Vitest aliases** – in `vitest.config.ts` update the alias map to the new scope.
-5. **Tools package** – in `tools/package.json` update `"name"` to the new scope (e.g. `@my-libraries/tools`).
-6. **Docs & examples** – replace `@my-libraries/` occurrences in README/CONTRIBUTING and commands.
-
-> [!NOTE]
-> After changing the scope, generator commands will also change. For example:
-> ```bash
-> pnpm nx g @my-libraries/tools:library --name=utils
-> ```
-
-After those edits, run `pnpm install`, then `pnpm lint && pnpm test && pnpm build` to ensure everything resolves correctly.
-
-## Release model (Nx Release)
-- Conventional commits determine bumps; packages release **independently**.
-- Version workflow (triggered after CI succeeds on `main`) runs `nx release version --yes` to update versions/changelogs and create tags (`{projectName}@{version}`).
-- Publish workflow (tag push) runs `nx release publish --projects <name>` with npm provenance.
-- Required secret: `NPM_TOKEN`; optional `ACTIONS_BRANCH_PROTECTION_BYPASS` if your repo blocks CI pushes.
-
-## CI/CD (GitHub Actions)
-- `CI` (push/PR): runs `nx affected` for lint → typecheck → tests + coverage → build on Node 20 & 22.
-- `Release Version` (after CI succeeds on `main`): bumps versions/changelogs, creates tags, pushes back.
-- `Release Publish` (tag push): rebuilds tagged package(s) and publishes to npm with provenance.
-
-## Renovate
-
-`renovate.json5` already turns onboarding off, so Renovate will start opening update PRs as soon as the GitHub App is installed. Enable it like this:
-
-1. Visit https://github.com/apps/renovate and click **Install**.
-2. Choose your personal account or organization, then pick **All repos** or **Only select repos** (include this one).
-3. Approve the requested permissions to finish installation. Renovate will run shortly after and open PRs based on `renovate.json5`.
-
-Notes:
-- Want to stop it? Uninstall the app or set `"enabled": false` in `renovate.json5`.
-- Need custom rules (schedules, groups, automerge)? Extend `renovate.json5` - no extra onboarding PR is required.
-
-## FAQ
-
-#### How do I modify the merging methods?
-
-`good-typescript-libraries-template` sets **rebase-only** at both repository and main branch levels. Here's how to modify this:
-
-##### **Current Setup**
-- **Repository**: Rebase merging only (squash/merge disabled)
-- **Main branch ruleset**: Requires rebase merging
-
-##### **To Change Merge Methods**
-
-**For repository-wide changes:**
-- **Settings > General > Pull Requests** - toggle merge methods
-
-**For branch-specific changes:**
-- **Settings > Rules** - edit the main branch ruleset's "Require merge type"
-
-##### **Precedence Rules**
-1. Repository settings define what's **available**
-2. Rulesets add **restrictions** on top  
-3. **Most restrictive wins** - if repository disallows a method but ruleset requires it, merging is **blocked**
-
-##### **Common Modifications**
-- **Allow all methods**: Enable squash/merge in repo settings + remove "Require merge type" from ruleset
-- **Squash-only**: Change repo settings to squash-only OR keep current repo settings + change ruleset to require squash
-- **Different rules per branch**: Create additional rulesets for other branch patterns
-
-> [!TIP]
-> Since `good-typescript-libraries-template` is rebase-only, you must enable other methods in repository settings before rulesets can use them.
-
-#### How to solve pnpm lockfile error on my CI/CD?
-
-If you're seeing this error in your CI/CD (GitHub Actions) pipeline:
-
-```
-ERR_PNPM_OUTDATED_LOCKFILE  Cannot install with "frozen-lockfile" because pnpm-lock.yaml is not up to date with <ROOT>/package.json
-```
-
-##### **Why This Happens**
-This template uses `--frozen-lockfile` to ensure consistent installations in CI/CD. The error occurs when your `package.json` has been modified but the `pnpm-lock.yaml` hasn't been updated to match.
-
-##### **Solution**
-Run the following command locally:
 ```bash
 pnpm install
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
 ```
 
-Then commit the updated lockfile:
+Useful targets:
+
 ```bash
-git add pnpm-lock.yaml
-git commit -m "chore: update pnpm lockfile"
+pnpm exec nx run parser:test
+pnpm exec nx run core:test
+pnpm exec nx run promat-action:test
+pnpm exec nx run promat-action:build
+pnpm release:check
+pnpm release:bundle
 ```
 
-#### Why Linear History?
+## Repository layout
 
-Linear history provides several benefits for library releases:
+- `packages/parser` parses Promat comment blocks and section specs.
+- `packages/core` integrates with the Markdown pipeline and exposes the section callback contract.
+- `packages/promat-action` is the GitHub Action bundle, drift policy, cache handling, and PR orchestration layer.
+- `ai/plans/promat-go-to-prod.md` is the checked-in living execution plan for turning the repo into a production-ready action.
 
-- **Clean commit history** - Easy to track changes and debug issues
-- **Simplified releases** - Nx Release and conventional commits work best with linear commits
-- **Clear changelog** - Each commit represents a complete change
-- **Better debugging** - `git bisect` works more effectively
-- **Consistent workflow** - Forces proper PR review process
+## Current release policy
+
+The repository is optimized for an action-first release model.
+
+- CI validates lint, typecheck, test, and build across the whole workspace.
+- The release workflow builds and commits the action bundle before tagging.
+- Release docs should always publish the exact commit SHA to pin.
+- No npm publish step is required for the first release.
+
+## Roadmap after v0
+
+The current architecture leaves room for more section types later, but they are intentionally deferred until the badge flow is battle-tested.
+
+Possible follow-up areas after the first production release:
+
+- contributor sections
+- license sections
+- related project lists
+- local tooling and CLI flows

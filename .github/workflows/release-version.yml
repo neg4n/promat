@@ -1,18 +1,18 @@
-name: Release Version
+name: Release Action
 
 on:
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to create for the action bundle (for example action-v0.1.0)
+        required: true
+        type: string
 
 permissions:
   contents: write
-  id-token: write
 
 jobs:
-  version:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+  release:
     runs-on: ubuntu-latest
 
     steps:
@@ -29,22 +29,38 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'pnpm'
+          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Configure Git
+      - name: Verify workspace quality
+        run: pnpm release:check
+
+      - name: Build action bundle
+        run: pnpm release:bundle
+
+      - name: Commit action bundle
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add packages/promat-action/dist
+          if git diff --cached --quiet; then
+            echo "No bundle changes to commit"
+          else
+            git commit -m "chore: prepare ${RELEASE_TAG} release [skip ci]"
+            git push
+          fi
 
-      - name: Version & changelog with Nx Release
+      - name: Create tag
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: pnpm exec nx release version --yes
-
-      - name: Push changes and tags
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          git push
-          git push --tags
+          git tag "${RELEASE_TAG}"
+          git push origin "${RELEASE_TAG}"
+
+      - name: Show release SHA
+        run: |
+          echo "Release commit SHA: $(git rev-parse HEAD)"
