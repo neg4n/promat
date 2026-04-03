@@ -99,6 +99,8 @@ The intent is:
 
 This fits GitHub’s immutable-release model for action repositories without introducing movable compatibility refs. Consumers should still pin the printed commit SHA instead of the version tag.
 
+Release operations and verification commands are summarized in `RELEASES.md`. Package-level release history lives in `packages/promat-action/CHANGELOG.md`.
+
 ## Local development
 
 Promat is a pnpm + Nx workspace.

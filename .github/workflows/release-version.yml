@@ -25,6 +25,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          fetch-tags: true
           token: ${{ secrets.ACTIONS_BRANCH_PROTECTION_BYPASS || github.token }}
 
       - name: Install pnpm
@@ -132,6 +133,11 @@ jobs:
             exit 1
           fi
 
+          if gh release view "$VERSION_TAG" >/dev/null 2>&1; then
+            echo "::error::GitHub release ${VERSION_TAG} already exists. Clean the partial release state before retrying."
+            exit 1
+          fi
+
       - name: Commit release state and push tag
         if: ${{ steps.versioning.outputs.release_needed == 'true' }}
         id: release_commit
@@ -202,6 +208,51 @@ jobs:
           echo "checksum_path=$checksum_path" >> "$GITHUB_OUTPUT"
           echo "metadata_path=$metadata_path" >> "$GITHUB_OUTPUT"
 
+      - name: Prepare release notes
+        if: ${{ steps.versioning.outputs.release_needed == 'true' }}
+        id: release_notes
+        env:
+          VERSION_TAG: v${{ steps.versioning.outputs.next_version }}
+          RELEASE_SHA: ${{ steps.release_commit.outputs.release_sha }}
+        run: |
+          set -euo pipefail
+
+          notes_path="$RUNNER_TEMP/RELEASE-NOTES.md"
+          heading="## ${VERSION_TAG#v} "
+
+          if [[ -f packages/promat-action/CHANGELOG.md ]]; then
+            awk -v heading="$heading" '
+              index($0, heading) == 1 {capture=1}
+              capture {
+                if (seen && index($0, "## ") == 1) {
+                  exit
+                }
+                print
+                seen=1
+              }
+            ' packages/promat-action/CHANGELOG.md > "$notes_path"
+          fi
+
+          if [[ ! -s "$notes_path" ]]; then
+            {
+              echo "## ${VERSION_TAG}"
+              echo
+              echo "Promat action release."
+            } > "$notes_path"
+          fi
+
+          {
+            echo
+            echo "---"
+            echo
+            echo "- Project changelog: \`packages/promat-action/CHANGELOG.md\`"
+            echo "- Immutable tag: \`${VERSION_TAG}\`"
+            echo "- Release commit SHA: \`${RELEASE_SHA}\`"
+            echo "- Recommended action pin: \`${RELEASE_SHA}\`"
+          } >> "$notes_path"
+
+          echo "notes_path=$notes_path" >> "$GITHUB_OUTPUT"
+
       - name: Create draft immutable release
         if: ${{ steps.versioning.outputs.release_needed == 'true' }}
         id: draft_release
@@ -211,6 +262,7 @@ jobs:
           ARCHIVE_PATH: ${{ steps.release_assets.outputs.archive_path }}
           CHECKSUM_PATH: ${{ steps.release_assets.outputs.checksum_path }}
           METADATA_PATH: ${{ steps.release_assets.outputs.metadata_path }}
+          NOTES_PATH: ${{ steps.release_notes.outputs.notes_path }}
         run: |
           set -euo pipefail
 
@@ -222,9 +274,9 @@ jobs:
             --verify-tag \
             --target "$RELEASE_SHA" \
             --title "promat-action ${VERSION_TAG}" \
-            --generate-notes
+            --notes-file "$NOTES_PATH"
 
-          release_id=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${VERSION_TAG}" --jq '.id')
+          release_id=$(gh release view "$VERSION_TAG" --json databaseId --jq '.databaseId')
           echo "release_id=$release_id" >> "$GITHUB_OUTPUT"
 
       - name: Publish immutable release

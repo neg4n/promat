@@ -93,3 +93,5 @@ sha256sum -c ./tmp/promat-release/SHA256SUMS.txt
 ```
 
 These verification steps complement, but do not replace, full commit-SHA pinning in consuming repositories.
+
+Repository-level release operations are summarized in `RELEASES.md`. The project changelog for published versions is generated into `packages/promat-action/CHANGELOG.md`.
