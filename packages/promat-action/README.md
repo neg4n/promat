@@ -67,3 +67,28 @@ This is deliberate. The spec should be edited, not the owned output.
 ## Release notes for maintainers
 
 This repository commits `packages/promat-action/dist` as part of release preparation. Consumers pin the resulting release commit SHA. The first production release path does not require npm publication.
+
+## Immutable release model for maintainers
+
+Promat uses two kinds of refs during release:
+
+- Immutable version release tag: for example `v0.1.0`
+- Optional movable compatibility tag: for example `v0`
+
+The intended release flow is:
+
+1. Run the `Release Action` workflow with `version_tag=v0.1.0`.
+2. Optionally provide `channel_tag=v0` if you want a convenience tag moved to the same commit.
+3. Let the workflow build `dist`, create a draft release, upload verifiable assets, publish the release, and print the exact commit SHA consumers should pin.
+
+If repository immutable releases are enabled, the published version release becomes fixed. The compatibility tag remains movable because it is not itself a GitHub release.
+
+Useful verification commands after a release:
+
+```bash
+gh release verify v0.1.0
+gh release download v0.1.0 -p 'promat-action-v0.1.0.tgz' -D ./tmp/promat-release
+gh release verify-asset v0.1.0 ./tmp/promat-release/promat-action-v0.1.0.tgz
+```
+
+These verification steps complement, but do not replace, full commit-SHA pinning in consuming repositories.

@@ -3,10 +3,19 @@ name: Release Action
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: Release tag to create for the action bundle (for example action-v0.1.0)
+      version_tag:
+        description: Immutable release tag to publish, for example v0.1.0
         required: true
         type: string
+      channel_tag:
+        description: Optional movable compatibility tag to update after publishing, for example v0
+        required: false
+        type: string
+      prerelease:
+        description: Publish the immutable version release as a prerelease
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -14,6 +23,8 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.ACTIONS_BRANCH_PROTECTION_BYPASS || github.token }}
 
     steps:
       - name: Checkout
@@ -31,6 +42,28 @@ jobs:
           node-version: 20
           cache: pnpm
 
+      - name: Validate release inputs
+        env:
+          VERSION_TAG: ${{ inputs.version_tag }}
+          CHANNEL_TAG: ${{ inputs.channel_tag }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::version_tag must look like v0.1.0 or v0.1.0-rc.1"
+            exit 1
+          fi
+
+          if [[ -n "$CHANNEL_TAG" && "$CHANNEL_TAG" == "$VERSION_TAG" ]]; then
+            echo "::error::channel_tag must differ from version_tag"
+            exit 1
+          fi
+
+          if git ls-remote --exit-code --tags origin "refs/tags/${VERSION_TAG}" >/dev/null 2>&1; then
+            echo "::error::Ref refs/tags/${VERSION_TAG} already exists on origin. Immutable release tags must not be reused."
+            exit 1
+          fi
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -41,26 +74,131 @@ jobs:
         run: pnpm release:bundle
 
       - name: Commit action bundle
+        id: bundle_commit
         env:
-          RELEASE_TAG: ${{ inputs.tag }}
+          VERSION_TAG: ${{ inputs.version_tag }}
         run: |
+          set -euo pipefail
+
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add packages/promat-action/dist
+
           if git diff --cached --quiet; then
-            echo "No bundle changes to commit"
+            echo "bundle_changed=false" >> "$GITHUB_OUTPUT"
           else
-            git commit -m "chore: prepare ${RELEASE_TAG} release [skip ci]"
+            git commit -m "chore: prepare ${VERSION_TAG} release [skip ci]"
             git push
+            echo "bundle_changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Create tag
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
-        run: |
-          git tag "${RELEASE_TAG}"
-          git push origin "${RELEASE_TAG}"
+          echo "release_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Show release SHA
+      - name: Package verifiable release assets
+        id: release_assets
+        env:
+          VERSION_TAG: ${{ inputs.version_tag }}
+          CHANNEL_TAG: ${{ inputs.channel_tag }}
+          RELEASE_SHA: ${{ steps.bundle_commit.outputs.release_sha }}
         run: |
-          echo "Release commit SHA: $(git rev-parse HEAD)"
+          set -euo pipefail
+
+          asset_root="$RUNNER_TEMP/promat-action-release"
+          archive_name="promat-action-${VERSION_TAG}.tgz"
+          archive_path="$RUNNER_TEMP/${archive_name}"
+          checksum_path="$RUNNER_TEMP/SHA256SUMS.txt"
+          metadata_path="$RUNNER_TEMP/RELEASE-METADATA.txt"
+
+          mkdir -p "$asset_root/promat-action"
+          cp LICENSE "$asset_root/LICENSE"
+          cp packages/promat-action/action.yml "$asset_root/promat-action/action.yml"
+          cp packages/promat-action/README.md "$asset_root/promat-action/README.md"
+          cp -R packages/promat-action/dist "$asset_root/promat-action/dist"
+
+          tar -C "$asset_root" -czf "$archive_path" .
+          sha256sum "$archive_path" > "$checksum_path"
+
+          cat > "$metadata_path" <<EOF
+          project=promat
+          package=packages/promat-action
+          version_tag=${VERSION_TAG}
+          release_commit_sha=${RELEASE_SHA}
+          recommended_pin=${RELEASE_SHA}
+          channel_tag=${CHANNEL_TAG}
+          immutable_release_expected=true
+          verify_release_command=gh release verify ${VERSION_TAG}
+          verify_asset_command=gh release verify-asset ${VERSION_TAG} ./${archive_name}
+          EOF
+
+          echo "archive_path=$archive_path" >> "$GITHUB_OUTPUT"
+          echo "archive_name=$archive_name" >> "$GITHUB_OUTPUT"
+          echo "checksum_path=$checksum_path" >> "$GITHUB_OUTPUT"
+          echo "metadata_path=$metadata_path" >> "$GITHUB_OUTPUT"
+
+      - name: Create draft immutable release
+        id: draft_release
+        env:
+          VERSION_TAG: ${{ inputs.version_tag }}
+          RELEASE_SHA: ${{ steps.bundle_commit.outputs.release_sha }}
+          ARCHIVE_PATH: ${{ steps.release_assets.outputs.archive_path }}
+          CHECKSUM_PATH: ${{ steps.release_assets.outputs.checksum_path }}
+          METADATA_PATH: ${{ steps.release_assets.outputs.metadata_path }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+
+          prerelease_args=()
+          if [[ "$PRERELEASE" == "true" ]]; then
+            prerelease_args+=(--prerelease)
+          fi
+
+          gh release create "$VERSION_TAG" \
+            "$ARCHIVE_PATH" \
+            "$CHECKSUM_PATH" \
+            "$METADATA_PATH" \
+            --draft \
+            --target "$RELEASE_SHA" \
+            --title "promat-action ${VERSION_TAG}" \
+            --generate-notes \
+            "${prerelease_args[@]}"
+
+          release_id=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${VERSION_TAG}" --jq '.id')
+          echo "release_id=$release_id" >> "$GITHUB_OUTPUT"
+
+      - name: Publish immutable release
+        env:
+          RELEASE_ID: ${{ steps.draft_release.outputs.release_id }}
+        run: |
+          set -euo pipefail
+
+          gh api "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" \
+            --method PATCH \
+            -f draft=false >/dev/null
+
+      - name: Update movable channel tag
+        if: ${{ inputs.channel_tag != '' }}
+        env:
+          CHANNEL_TAG: ${{ inputs.channel_tag }}
+          RELEASE_SHA: ${{ steps.bundle_commit.outputs.release_sha }}
+        run: |
+          set -euo pipefail
+
+          git tag -f "$CHANNEL_TAG" "$RELEASE_SHA"
+          git push --force origin "refs/tags/${CHANNEL_TAG}"
+
+      - name: Show release pointers
+        env:
+          VERSION_TAG: ${{ inputs.version_tag }}
+          CHANNEL_TAG: ${{ inputs.channel_tag }}
+          RELEASE_SHA: ${{ steps.bundle_commit.outputs.release_sha }}
+        run: |
+          set -euo pipefail
+
+          release_url=$(gh release view "$VERSION_TAG" --json url --jq '.url')
+          echo "Immutable release tag: ${VERSION_TAG}"
+          echo "Release URL: ${release_url}"
+          echo "Release commit SHA: ${RELEASE_SHA}"
+          if [[ -n "$CHANNEL_TAG" ]]; then
+            echo "Movable channel tag: ${CHANNEL_TAG} -> ${RELEASE_SHA}"
+          fi
+          echo "Recommended action pin: ${RELEASE_SHA}"

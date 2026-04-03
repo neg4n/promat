@@ -81,6 +81,24 @@ jobs:
 
 GitHub Actions are part of your supply chain. Promat’s release flow is built around a committed `packages/promat-action/dist` bundle, so consumers can pin an exact release commit instead of trusting a mutable tag such as `v0`.
 
+## Immutable release model
+
+Promat’s maintainer release flow now separates immutable version releases from movable compatibility tags.
+
+- Immutable version release: a GitHub release such as `v0.1.0`
+- Optional compatibility tag: a movable ref such as `v0`
+- Secure default for consumers: the exact release commit SHA printed by the release workflow
+
+The intent is:
+
+1. Build and commit the action bundle.
+2. Create a draft GitHub release for a version tag such as `v0.1.0`.
+3. Attach verifiable release assets before publication.
+4. Publish the release so the version tag and assets become immutable when repository settings enforce immutable releases.
+5. Optionally move a convenience tag such as `v0` to the same commit without tying that convenience tag to a GitHub release.
+
+This fits GitHub’s immutable-release model for action repositories. A release-specific tag stays fixed, while a compatibility tag may continue moving. Consumers should still pin the printed commit SHA rather than relying on `v0`.
+
 ## Local development
 
 Promat is a pnpm + Nx workspace.
@@ -116,7 +134,10 @@ pnpm release:bundle
 The repository is optimized for an action-first release model.
 
 - CI validates lint, typecheck, test, and build across the whole workspace.
-- The release workflow builds and commits the action bundle before tagging.
+- The release workflow builds and commits the action bundle before creating a draft release.
+- Immutable GitHub releases should use version tags such as `v0.1.0`.
+- Optional compatibility tags such as `v0` are movable refs and should not be treated as the secure default.
+- Maintainers should enable immutable releases in repository settings before publishing public releases.
 - Release docs should always publish the exact commit SHA to pin.
 - No npm publish step is required for the first release.
 
