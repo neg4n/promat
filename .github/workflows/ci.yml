@@ -38,22 +38,26 @@ jobs:
       - name: Lint, typecheck, test, and build
         run: pnpm release:check
 
+      - name: Generate coverage artifacts
+        if: success() && matrix.node-version == 20
+        run: pnpm test:coverage
+
       - name: Report Coverage (parser)
-        if: always() && matrix.node-version == 20
+        if: success() && matrix.node-version == 20
         uses: davelosert/vitest-coverage-report-action@v2
         with:
           json-summary-path: packages/parser/coverage/coverage-summary.json
           name: parser
 
       - name: Report Coverage (core)
-        if: always() && matrix.node-version == 20
+        if: success() && matrix.node-version == 20
         uses: davelosert/vitest-coverage-report-action@v2
         with:
           json-summary-path: packages/core/coverage/coverage-summary.json
           name: core
 
       - name: Report Coverage (promat-action)
-        if: always() && matrix.node-version == 20
+        if: success() && matrix.node-version == 20
         uses: davelosert/vitest-coverage-report-action@v2
         with:
           json-summary-path: packages/promat-action/coverage/coverage-summary.json
