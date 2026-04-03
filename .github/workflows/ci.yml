@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [20, 22]
+        node-version: [22, 24]
 
     permissions:
       contents: read
@@ -39,25 +39,25 @@ jobs:
         run: pnpm release:check
 
       - name: Generate coverage artifacts
-        if: success() && matrix.node-version == 20
+        if: success() && matrix.node-version == 22 && github.event_name == 'pull_request'
         run: pnpm test:coverage
 
       - name: Report Coverage (parser)
-        if: success() && matrix.node-version == 20
+        if: success() && matrix.node-version == 22 && github.event_name == 'pull_request'
         uses: davelosert/vitest-coverage-report-action@v2
         with:
           json-summary-path: packages/parser/coverage/coverage-summary.json
           name: parser
 
       - name: Report Coverage (core)
-        if: success() && matrix.node-version == 20
+        if: success() && matrix.node-version == 22 && github.event_name == 'pull_request'
         uses: davelosert/vitest-coverage-report-action@v2
         with:
           json-summary-path: packages/core/coverage/coverage-summary.json
           name: core
 
       - name: Report Coverage (promat-action)
-        if: success() && matrix.node-version == 20
+        if: success() && matrix.node-version == 22 && github.event_name == 'pull_request'
         uses: davelosert/vitest-coverage-report-action@v2
         with:
           json-summary-path: packages/promat-action/coverage/coverage-summary.json
