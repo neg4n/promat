@@ -83,21 +83,21 @@ GitHub Actions are part of your supply chain. Promat’s release flow is built a
 
 ## Immutable release model
 
-Promat’s maintainer release flow now separates immutable version releases from movable compatibility tags.
+Promat publishes immutable GitHub Action releases from `main`.
 
 - Immutable version release: a GitHub release such as `v0.1.0`
-- Optional compatibility tag: a movable ref such as `v0`
+- No compatibility tags
 - Secure default for consumers: the exact release commit SHA printed by the release workflow
 
 The intent is:
 
-1. Build and commit the action bundle.
-2. Create a draft GitHub release for a version tag such as `v0.1.0`.
-3. Attach verifiable release assets before publication.
-4. Publish the release so the version tag and assets become immutable when repository settings enforce immutable releases.
-5. Optionally move a convenience tag such as `v0` to the same commit without tying that convenience tag to a GitHub release.
+1. A push lands on `main`.
+2. Nx Release evaluates only `promat-action` using CLI filtering and conventional commits.
+3. If a release is needed, the workflow versions `packages/promat-action`, updates its changelog, builds `dist`, and creates one release commit.
+4. The workflow creates and pushes one immutable version tag such as `v0.1.0`.
+5. The workflow creates a draft GitHub release, uploads verifiable assets, and then publishes it.
 
-This fits GitHub’s immutable-release model for action repositories. A release-specific tag stays fixed, while a compatibility tag may continue moving. Consumers should still pin the printed commit SHA rather than relying on `v0`.
+This fits GitHub’s immutable-release model for action repositories without introducing movable compatibility refs. Consumers should still pin the printed commit SHA instead of the version tag.
 
 ## Local development
 
@@ -127,16 +127,16 @@ pnpm release:bundle
 - `packages/parser` parses Promat comment blocks and section specs.
 - `packages/core` integrates with the Markdown pipeline and exposes the section callback contract.
 - `packages/promat-action` is the GitHub Action bundle, drift policy, cache handling, and PR orchestration layer.
-- `ai/plans/promat-go-to-prod.md` is the checked-in living execution plan for turning the repo into a production-ready action.
 
 ## Current release policy
 
 The repository is optimized for an action-first release model.
 
 - CI validates lint, typecheck, test, and build across the whole workspace.
-- The release workflow builds and commits the action bundle before creating a draft release.
+- The release workflow runs automatically from `main` and only versions `promat-action`.
+- Nx Release is used through CLI filtering rather than a dedicated workspace-only release config.
+- When a release is needed, the workflow versions `packages/promat-action`, updates its changelog, builds `dist`, creates one release commit, and then publishes one immutable version release.
 - Immutable GitHub releases should use version tags such as `v0.1.0`.
-- Optional compatibility tags such as `v0` are movable refs and should not be treated as the secure default.
 - Maintainers should enable immutable releases in repository settings before publishing public releases.
 - Release docs should always publish the exact commit SHA to pin.
 - No npm publish step is required for the first release.

@@ -20,7 +20,7 @@ This plan intentionally does not pursue a GitHub App, a hosted service, a standa
 - [x] (2026-03-06 00:00Z) Replaced template-era repository identity and release assumptions with Promat-specific docs, metadata, and release flow.
 - [x] (2026-03-06 00:00Z) Made the monorepo green for the chosen action-first release path.
 - [x] (2026-03-06 00:00Z) Implemented strict badge-section ownership, drift detection, and PR automation semantics.
-- [ ] Cut and document the first public GitHub Action release using a release commit SHA.
+- [ ] Cut and document the first public GitHub Action release using an immutable version release tag, attached verifiable assets, and the printed release commit SHA.
 - [x] (2026-03-06 00:00Z) Dogfooded the action in this repository against a real managed badge section in `packages/promat-action/README.md`.
 
 ## Surprises & Discoveries
@@ -36,6 +36,9 @@ This plan intentionally does not pursue a GitHub App, a hosted service, a standa
 
 - Observation: The manifest format already stored enough information to support smart drift handling, but the logic was not using it yet.
   Evidence: `SectionManifest` stored `specHash` and `contentHash`, but the previous run path only compared content hashes for dynamic sections.
+
+- Observation: Immutable releases do not eliminate the need for SHA pinning.
+  Evidence: GitHub’s release verification model protects published releases and attached assets, but action consumers still get the strongest supply-chain posture by pinning the exact release commit SHA.
 
 ## Decision Log
 
@@ -87,9 +90,13 @@ This plan intentionally does not pursue a GitHub App, a hosted service, a standa
   Rationale: The maintainer explicitly rejected carrying the GitHub App path forward for now.
   Date/Author: 2026-03-06 / Igor + Codex
 
+- Decision: Integrate GitHub immutable releases into the first public action release flow.
+  Rationale: immutable version releases strengthen the publisher-side integrity story and fit the action-first model, as long as movable compatibility tags stay separate from the immutable version release itself.
+  Date/Author: 2026-04-03 / Igor + Codex
+
 ## Outcomes & Retrospective
 
-The repository now has the production-ready action baseline described by this plan: Promat-specific docs, a green workspace, strict drift detection, a buildable action bundle, and a self-managed badge example in `packages/promat-action/README.md`. The remaining work is operational release execution: choosing a release tag, pushing the release commit, and publishing the resulting commit SHA for consumers.
+The repository now has the production-ready action baseline described by this plan: Promat-specific docs, a green workspace, strict drift detection, a buildable action bundle, and a self-managed badge example in `packages/promat-action/README.md`. The remaining work is operational release execution: enabling immutable releases in repository settings, choosing a version tag, publishing the immutable release with attached assets, optionally updating a compatibility tag such as `v0`, and publishing the resulting commit SHA for consumers.
 
 ## Context and Orientation
 
@@ -107,7 +114,7 @@ Milestone 1 makes the repository honest and green. Replace template-era identity
 
 Milestone 2 makes badge management deterministic and strict. Keep the parser/core/action split, keep Rollup, support only `badges`, enforce drift detection with `specHash` and `contentHash`, and add tests for first adoption, spec changes, dynamic updates, and manual drift failures.
 
-Milestone 3 cuts the first public GitHub Action release. Document full commit-SHA pinning, commit the action bundle in `packages/promat-action/dist`, and dogfood the action in this repository against a real managed badge section.
+Milestone 3 cuts the first public GitHub Action release. Document full commit-SHA pinning, commit the action bundle in `packages/promat-action/dist`, create an immutable GitHub release for a version tag such as `v0.1.0`, optionally move a compatibility tag such as `v0`, and dogfood the action in this repository against a real managed badge section.
 
 ## Concrete Steps
 

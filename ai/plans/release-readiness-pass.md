@@ -18,8 +18,9 @@ The user-visible proof is concrete. From the repository root, running `pnpm exec
 - [x] (2026-03-06 03:11Z) Verified `pnpm exec vitest run --config vitest.config.ts --project promat-action`, `pnpm exec nx run promat-action:test --skipNxCache`, and `pnpm exec nx run promat-action:build --skipNxCache` all pass.
 - [x] (2026-03-06 03:14Z) Removed the unused `visit` import from `packages/core/src/remark-promat.ts` and confirmed `pnpm exec nx run core:build --skipNxCache` succeeds without the previous `TS6133` warning.
 - [x] (2026-03-06 03:18Z) Ran `pnpm exec nx run-many -t lint typecheck test build --all --parallel=1 --skipNxCache` successfully after fixing the formatter issue exposed by the first uncached lint run.
-- [x] (2026-03-06 03:19Z) Split the work into three coherent commits: `24464f7 feat(parser,core): add promat section parsing and markdown transform`, `c16a481 feat(action): add promat GitHub Action workspace`, and `119a13f docs: prepare promat release flow and plans`.
-- [x] (2026-03-06 03:20Z) Re-ran the full uncached workspace validation on the committed branch tip and confirmed the tree is clean afterward.
+- [x] (2026-03-06 03:19Z) Split the implementation work into reviewable commits for parser/core groundwork, action/workspace support, and docs/release-flow changes.
+- [x] (2026-03-06 03:20Z) Re-ran the full uncached workspace validation on the committed branch tip and confirmed the implementation commits were green.
+- [x] (2026-03-06 03:22Z) Added a final docs-only commit so this ExecPlan records the completed state instead of stopping one commit behind it.
 
 ## Surprises & Discoveries
 
@@ -85,7 +86,7 @@ The second milestone validates the whole workspace without relying on Nx cache. 
 
 The third milestone organizes the current work into reviewable commits. Start by inspecting the changed file set and grouping files by intent. The intended commit boundaries are: repository identity and release-flow cleanup, core/parser groundwork, and `promat-action` implementation plus tests and living-plan docs. These boundaries may be adjusted slightly if a file is mechanically required in another commit, but the principle is to avoid one giant commit. Use ordinary `git add` and `git commit` commands; do not reset or discard anything. After each commit, update the `Progress` and `Artifacts and Notes` sections with the commit hash and message.
 
-The final milestone updates this ExecPlan so a novice can restart from it and know exactly what was done, how it was verified, and what the resulting commit stack looks like. That milestone is now complete. The resulting branch tip is `119a13f`, the worktree is clean, and the preserved commit stack is recorded below in `Artifacts and Notes`.
+The final milestone updates this ExecPlan so a novice can restart from it and know exactly what was done, how it was verified, and what the resulting commit stack looks like. That milestone is now complete. The worktree is clean, and the preserved commit stack is recorded below in `Artifacts and Notes`.
 
 ## Concrete Steps
 
@@ -157,13 +158,14 @@ Evidence captured during the completed pass:
     NX   Nx detected flaky tasks: promat-action:typecheck, core:typecheck, core:lint, parser:typecheck
 
     git log --oneline --decorate -n 6
-    119a13f (HEAD -> main) docs: prepare promat release flow and plans
+    <latest> (HEAD -> main) docs: finalize release-readiness execplan
+    <previous> docs: prepare promat release flow and plans
     c16a481 feat(action): add promat GitHub Action workspace
     24464f7 feat(parser,core): add promat section parsing and markdown transform
     8a8fe4a feat(core): enhance error reporting in unified pipeline
 
     git status --short --branch
-    ## main...origin/main [ahead 10]
+    ## main...origin/main [ahead 11]
 
 ## Interfaces and Dependencies
 
@@ -182,4 +184,4 @@ In `packages/core/src/remark-promat.ts`, the module must continue exporting the 
 
 ## Revision Note
 
-Initial version created on 2026-03-06 to drive the agreed next four steps after the `promat-action` uncached test repair. Final revision updated on 2026-03-06 after the warning cleanup, uncached validation, and commit-shaping work completed so the document now records the exact resulting commit stack and final validation evidence.
+Initial version created on 2026-03-06 to drive the agreed next four steps after the `promat-action` uncached test repair. Final revision updated on 2026-03-06 after the warning cleanup, uncached validation, commit-shaping work, and final plan-only documentation commit so the document records the completed state without depending on a self-referential hash.

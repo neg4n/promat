@@ -38,18 +38,22 @@
     "projects": ["*"],
     "projectsRelationship": "independent",
     "version": {
-      "conventionalCommits": true
+      "conventionalCommits": true,
+      "git": {
+        "commit": false,
+        "tag": false
+      }
     },
     "changelog": {
       "projectChangelogs": true,
-      "workspaceChangelog": false
-    },
-    "git": {
-      "commit": true,
-      "tag": true
+      "workspaceChangelog": false,
+      "git": {
+        "commit": false,
+        "tag": false
+      }
     },
     "releaseTag": {
-      "pattern": "{projectName}@{version}"
+      "pattern": "v{version}"
     }
   }
 }

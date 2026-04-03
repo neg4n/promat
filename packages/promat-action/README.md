@@ -37,7 +37,7 @@ The section above is a real Promat-managed README block inside this repository.
     readme: README.md
 ```
 
-Use a full release commit SHA in consuming repositories. Do not treat a moving tag such as `v0` as the secure default.
+Use a full release commit SHA in consuming repositories. Version tags exist for immutable releases, not as the secure default pin.
 
 ## Inputs
 
@@ -70,25 +70,26 @@ This repository commits `packages/promat-action/dist` as part of release prepara
 
 ## Immutable release model for maintainers
 
-Promat uses two kinds of refs during release:
+Promat uses one public ref shape during release:
 
 - Immutable version release tag: for example `v0.1.0`
-- Optional movable compatibility tag: for example `v0`
 
 The intended release flow is:
 
-1. Run the `Release Action` workflow with `version_tag=v0.1.0`.
-2. Optionally provide `channel_tag=v0` if you want a convenience tag moved to the same commit.
-3. Let the workflow build `dist`, create a draft release, upload verifiable assets, publish the release, and print the exact commit SHA consumers should pin.
+1. A push lands on `main`.
+2. The release workflow runs `nx release version --projects=promat-action` and `nx release changelog ... --projects=promat-action`.
+3. If conventional commits imply a new release, the workflow updates `packages/promat-action/package.json`, generates `packages/promat-action/CHANGELOG.md`, builds `dist`, and creates one release commit.
+4. The workflow creates and pushes one immutable version tag such as `v0.1.0`.
+5. The workflow creates a draft GitHub release, uploads release assets, publishes it, and prints the exact commit SHA consumers should pin.
 
-If repository immutable releases are enabled, the published version release becomes fixed. The compatibility tag remains movable because it is not itself a GitHub release.
+If repository immutable releases are enabled, the published release and its tag become fixed. There are no compatibility tags in this release model.
 
-Useful verification commands after a release:
+Useful post-release commands:
 
 ```bash
-gh release verify v0.1.0
-gh release download v0.1.0 -p 'promat-action-v0.1.0.tgz' -D ./tmp/promat-release
-gh release verify-asset v0.1.0 ./tmp/promat-release/promat-action-v0.1.0.tgz
+gh release view v0.1.0
+gh release download v0.1.0 -p 'SHA256SUMS.txt' -p 'promat-action-v0.1.0.tgz' -D ./tmp/promat-release
+sha256sum -c ./tmp/promat-release/SHA256SUMS.txt
 ```
 
 These verification steps complement, but do not replace, full commit-SHA pinning in consuming repositories.
