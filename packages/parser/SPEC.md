@@ -8,7 +8,7 @@ Promat DSL is a small, line‑based language embedded in GitHub Markdown. You us
 
 Each promat‑managed section has:
 
-1) a **spec block** (your DSL), and  
+1) a **spec block** (your DSL), and
 2) a **content region** (promat overwrites this).
 
 ### 1.1 Spec block

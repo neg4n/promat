@@ -1,37 +1,45 @@
 # Contributing
 
-Thanks for helping improve this monorepo! The project is driven by Nx, so most tasks are run through Nx targets that fan out across `packages/*`.
+Promat is a pnpm and Nx monorepo. The public v0 surface is the GitHub Action in `packages/promat-action`.
 
 ## Workflow
-1. `pnpm install` to set up dev deps and Husky.
-2. Create a feature branch off `main`.
-3. Use **conventional commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`; add `!` or `BREAKING CHANGE:` for majors). Nx Release uses them for version bumps.
-4. Run the suite locally before pushing:
-   - `pnpm lint`
-   - `pnpm test:coverage`
-   - `pnpm typecheck`
-   - `pnpm build`
-5. Open a PR. CI runs lint/typecheck/tests/build on Node 20 & 22.
-6. Rebase onto `main` before merge to keep linear history.
-7. Merges to `main` trigger the version workflow; tags trigger publish.
 
-## Nx targets (per package)
-- `pnpm nx run core:lint` – Biome for a package
-- `pnpm nx run core:test` – Vitest for a package (`-- --project core` works too)
-- `pnpm nx run core:typecheck` – `tsc --noEmit`
-- `pnpm nx run core:build` – Rollup bundle + d.ts
-- `pnpm nx run core:attw` – AreTheTypesWrong pack check
-- Changelogs live next to each package and are updated automatically by the `Release Version` workflow.
+1. Run `pnpm install`.
+2. Create a branch from `main`.
+3. Use conventional commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`). Nx Release uses them for versioning.
+4. Keep the local suite green:
 
-## Adding packages
-1. Scaffold with `pnpm exec nx g @nx/js:lib <name> --directory=packages/<name> --publishable --importPath=@promat/<name> --bundler=rollup`.
-2. Export API from `src/index.ts` and add tests under `test/`.
-3. Confirm targets in `packages/<name>/project.json` (lint/test/build/typecheck/attw) mirror `core`.
+```sh
+pnpm release:check
+pnpm release:bundle
+```
 
-## CI expectations
-- PRs must keep lint/typecheck/tests/build green.
-- Coverage reports are published from Vitest JSON summary (`coverage/core/coverage-summary.json`).
-- Releases: `Release Version` workflow bumps versions + changelog, pushes tags; `Release Publish` publishes tagged packages to npm with provenance.
+5. Open a PR. CI validates lint, typecheck, test, and build on Node 22 and 24.
 
-## Husky & lint-staged
-`pnpm install` installs hooks. Pre-commit runs `lint-staged` on staged files under `packages/**` using Biome in write mode.
+## Package Targets
+
+Use package targets when narrowing feedback:
+
+```sh
+pnpm exec nx run parser:test
+pnpm exec nx run core:test
+pnpm exec nx run promat-action:test
+pnpm exec nx run promat-action:build
+```
+
+## Parser Spec And Skill Sync
+
+- `packages/parser/SPEC.md` is the source of truth for Promat DSL syntax.
+- `.agents/skills/promat/references/spec.md` is a synced agent reference.
+- If parser behavior or DSL docs change, sync the skill reference and validate it:
+
+```sh
+cmp packages/parser/SPEC.md .agents/skills/promat/references/spec.md
+python3 /Users/igorklepacki/.codex/skills/.system/skill-creator/scripts/quick_validate.py .agents/skills/promat
+```
+
+## Releases
+
+Merges to `main` run the action release workflow. The release flow versions only `promat-action`, rebuilds the committed `dist` bundle, creates an immutable GitHub release, and prints the exact commit SHA consumers should pin.
+
+Do not add npm publishing back to the v0 release path unless the release model is intentionally changed.

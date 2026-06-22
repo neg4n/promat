@@ -1,0 +1,4 @@
+interface:
+  display_name: "Promat"
+  short_description: "Integrate Promat-managed README sections"
+  default_prompt: "Use $promat to integrate Promat-managed README badges securely."

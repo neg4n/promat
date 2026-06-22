@@ -1,0 +1,43 @@
+---
+name: promat
+description: Use when integrating Promat into repositories, adding or reviewing Promat-managed Markdown/README sections, maintaining Promat DSL docs, syncing parser specifications, or debugging Promat GitHub Action workflows, drift detection, badge generation, and secure action pinning.
+---
+
+# Promat
+
+Use this skill for Promat authoring and integration work.
+
+## Start Here
+
+- Read `references/spec.md` when authoring or reviewing Promat DSL blocks.
+- Read `references/integration.md` when adding Promat to another repository or reviewing workflow security.
+- Treat `packages/parser/SPEC.md` as the source of truth for DSL syntax in this repository.
+- Treat `references/spec.md` as a generated copy for agents; do not hand-edit it.
+
+## Integration Workflow
+
+1. Inspect the target repository README and workflows before editing.
+2. Add or update Promat spec blocks; edit specs, not generated regions.
+3. Add a Promat workflow pinned to a full release commit SHA.
+4. Use least-privilege workflow permissions.
+5. Avoid running write-token automation on untrusted pull request code.
+6. Preserve strict drift behavior: direct edits inside generated regions should fail.
+
+## Promat Repository Maintenance
+
+- After changing `packages/parser/SPEC.md`, sync `references/spec.md` from it.
+- After changing parser behavior or DSL docs, run parser tests and skill validation.
+- Keep `packages/promat-action/dist` tracked for action releases.
+- Keep root `README.md` concise; move agent procedure into this skill and maintainer detail into `CONTRIBUTING.md` or `RELEASES.md`.
+- Current public action release pin: `19ba3bc43b203d7d757b2afec7ec58ab55b57acc`.
+
+## Validation
+
+Run from the Promat repo when relevant:
+
+```sh
+cmp packages/parser/SPEC.md .agents/skills/promat/references/spec.md
+python3 /Users/igorklepacki/.codex/skills/.system/skill-creator/scripts/quick_validate.py .agents/skills/promat
+pnpm release:check
+pnpm release:bundle
+```
