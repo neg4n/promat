@@ -1,0 +1,107 @@
+name: Promat
+
+# Reusable workflow: refresh Promat-managed README sections and open an update PR.
+#
+# Callers pin this file by full commit SHA. The job then runs the Promat action
+# from that same commit, so one pin covers both the workflow and the action.
+#
+# Optional GitHub App auth: pass `app-client-id` and the `app-private-key` secret.
+# PRs opened with an App token trigger the caller's CI; PRs opened with the
+# default GITHUB_TOKEN do not.
+
+on:
+  workflow_call:
+    inputs:
+      readme:
+        description: Path or glob for README files containing Promat sections
+        type: string
+        default: README.md
+      base:
+        description: Base branch for update PRs (defaults to the repository default branch)
+        type: string
+        default: ''
+      commit-message:
+        description: Commit message for Promat update PRs
+        type: string
+        default: ''
+      pr-title:
+        description: Pull request title for Promat update PRs
+        type: string
+        default: ''
+      pr-body:
+        description: Pull request body for Promat update PRs
+        type: string
+        default: ''
+      cache-key-suffix:
+        description: Optional suffix to namespace the Promat cache key
+        type: string
+        default: ''
+      app-client-id:
+        description: GitHub App client ID. When set, the job uses an App installation token.
+        type: string
+        default: ''
+    secrets:
+      app-private-key:
+        description: GitHub App private key. Required when app-client-id is set.
+        required: false
+    outputs:
+      changed:
+        description: Whether Promat generated updated README content
+        value: ${{ jobs.promat.outputs.changed }}
+      pr-url:
+        description: Pull request URL when an update pull request was created
+        value: ${{ jobs.promat.outputs.pr-url }}
+
+permissions: {}
+
+jobs:
+  promat:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      changed: ${{ steps.promat.outputs.changed }}
+      pr-url: ${{ steps.promat.outputs.pr-url }}
+    steps:
+      - name: Create GitHub App token
+        id: app-token
+        if: ${{ inputs.app-client-id != '' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ inputs.app-client-id }}
+          private-key: ${{ secrets.app-private-key }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Checkout repository
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+          token: ${{ steps.app-token.outputs.token || github.token }}
+
+      # Only the action manifest and bundle, so Promat's own READMEs never match a caller glob.
+      - name: Checkout Promat at this workflow's commit
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .promat/action-src
+          persist-credentials: false
+          sparse-checkout: |
+            /action.yml
+            /packages/promat-action/dist/
+          sparse-checkout-cone-mode: false
+
+      - name: Run Promat
+        id: promat
+        uses: ./.promat/action-src
+        with:
+          token: ${{ steps.app-token.outputs.token || github.token }}
+          readme: ${{ inputs.readme }}
+          base: ${{ inputs.base }}
+          commit-message: ${{ inputs.commit-message }}
+          pr-title: ${{ inputs.pr-title }}
+          pr-body: ${{ inputs.pr-body }}
+          cache-key-suffix: ${{ inputs.cache-key-suffix }}

@@ -179,15 +179,17 @@ jobs:
           checksum_path="$RUNNER_TEMP/SHA256SUMS.txt"
           metadata_path="$RUNNER_TEMP/RELEASE-METADATA.txt"
 
-          mkdir -p "$asset_root/promat-action"
+          # Mirror the repository layout so the extracted archive is a runnable action.
+          package_root="$asset_root/packages/promat-action"
+          mkdir -p "$package_root"
           cp LICENSE "$asset_root/LICENSE"
-          cp packages/promat-action/action.yml "$asset_root/promat-action/action.yml"
-          cp packages/promat-action/README.md "$asset_root/promat-action/README.md"
-          cp packages/promat-action/package.json "$asset_root/promat-action/package.json"
+          cp action.yml "$asset_root/action.yml"
+          cp packages/promat-action/README.md "$package_root/README.md"
+          cp packages/promat-action/package.json "$package_root/package.json"
           if [[ -f packages/promat-action/CHANGELOG.md ]]; then
-            cp packages/promat-action/CHANGELOG.md "$asset_root/promat-action/CHANGELOG.md"
+            cp packages/promat-action/CHANGELOG.md "$package_root/CHANGELOG.md"
           fi
-          cp -R packages/promat-action/dist "$asset_root/promat-action/dist"
+          cp -R packages/promat-action/dist "$package_root/dist"
 
           tar -C "$asset_root" -czf "$archive_path" .
           sha256sum "$archive_path" > "$checksum_path"

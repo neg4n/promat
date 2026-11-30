@@ -49,8 +49,12 @@ type SectionManifest = Readonly<{
     specHash: string;
     contentHash: string;
 }>;
+type SectionRecord = Readonly<{
+    specHash: string;
+    contentHashes: ReadonlyArray<string>;
+}>;
 type FileManifest = Readonly<{
-    sections: Readonly<Record<string, SectionManifest>>;
+    sections: Readonly<Record<string, SectionRecord>>;
 }>;
 type Manifest = Readonly<{
     version: number;
@@ -65,6 +69,7 @@ type FileEvaluation = Readonly<{
     dynamicChanged: boolean;
     hasChanges: boolean;
     driftMessage: string | undefined;
+    record: Readonly<Record<string, SectionRecord>>;
 }>;
 declare const hashContent: (value: string) => string;
 declare const renderBadgesMarkdown: (spec: PromatSectionSpec, reportMessage?: (message: string) => void) => string;
@@ -73,10 +78,10 @@ declare const buildSectionManifest: (sections: ReadonlyArray<SectionInfo>) => Re
 declare const evaluatePromatFile: (args: {
     original: string;
     generated: string;
-    cachedSections: Readonly<Record<string, SectionManifest>> | undefined;
+    cachedSections: Readonly<Record<string, SectionRecord>> | undefined;
 }) => FileEvaluation;
 declare const generateMarkdown: (input: string, onMessage?: (message: string) => void) => Promise<string>;
 declare const run: () => Promise<void>;
 
 export { buildSectionManifest, evaluatePromatFile, generateMarkdown, hashContent, parsePromatSections, renderBadgesMarkdown, run };
-export type { FileEvaluation, FileManifest, Manifest, SectionInfo, SectionManifest };
+export type { FileEvaluation, FileManifest, Manifest, SectionInfo, SectionManifest, SectionRecord };

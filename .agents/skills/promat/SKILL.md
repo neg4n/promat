@@ -18,7 +18,7 @@ Use this skill for Promat authoring and integration work.
 
 1. Inspect the target repository README and workflows before editing.
 2. Add or update Promat spec blocks; edit specs, not generated regions.
-3. Add a Promat workflow pinned to a full release commit SHA.
+3. Add a job that calls the reusable workflow `neg4n/promat/.github/workflows/promat.yml`, pinned to a full release commit SHA.
 4. Use least-privilege workflow permissions.
 5. Avoid running write-token automation on untrusted pull request code.
 6. Preserve strict drift behavior: direct edits inside generated regions should fail.
@@ -29,7 +29,8 @@ Use this skill for Promat authoring and integration work.
 - After changing parser behavior or DSL docs, run parser tests and skill validation.
 - Keep `packages/promat-action/dist` tracked for action releases.
 - Keep root `README.md` concise; move agent procedure into this skill and maintainer detail into `CONTRIBUTING.md` or `RELEASES.md`.
-- Current public action release pin: `19ba3bc43b203d7d757b2afec7ec58ab55b57acc`.
+- The current public release pin lives in `RELEASES.md`; update it there after each release.
+- The root `action.yml` is the only action manifest; it points at `packages/promat-action/dist/index.cjs`.
 
 ## Validation
 

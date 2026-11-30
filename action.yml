@@ -20,11 +20,11 @@ inputs:
   commit-message:
     description: Commit message for Promat update pull requests
     required: false
-    default: chore: refresh promat badges [skip ci]
+    default: 'chore: refresh promat badges [skip ci]'
   pr-title:
     description: Pull request title for generated badge updates
     required: false
-    default: chore: refresh promat badges [skip ci]
+    default: 'chore: refresh promat badges [skip ci]'
   pr-body:
     description: Pull request body text
     required: false
@@ -39,5 +39,5 @@ outputs:
   pr-url:
     description: Pull request URL when an update pull request was created
 runs:
-  using: node20
-  main: dist/index.cjs
+  using: node24
+  main: packages/promat-action/dist/index.cjs

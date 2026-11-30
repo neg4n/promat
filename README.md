@@ -17,7 +17,7 @@ Promat v0 ships as a GitHub Action for managed badge sections. You write a small
 
 ## Use It
 
-Pin Promat by full release commit SHA.
+Call the reusable workflow and pin it by full release commit SHA (see `RELEASES.md`). The job runs the Promat action from that same commit.
 
 ```yaml
 name: Refresh README badges
@@ -29,30 +29,28 @@ on:
 
 jobs:
   promat:
-    runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
-    steps:
-      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: true
-
-      - uses: neg4n/promat@19ba3bc43b203d7d757b2afec7ec58ab55b57acc
-        with:
-          readme: README.md
+    uses: neg4n/promat/.github/workflows/promat.yml@<release-commit-sha>
+    with:
+      readme: README.md
+      app-client-id: ${{ vars.PROMAT_APP_CLIENT_ID }}
+    secrets:
+      app-private-key: ${{ secrets.PROMAT_APP_PRIVATE_KEY }}
 ```
+
+The GitHub App inputs are optional. Without them Promat uses `GITHUB_TOKEN`, and its update PRs will not trigger your CI. To call the action directly instead, see `packages/promat-action/README.md`.
 
 ## Markup
 
 ```md
-<!-- promat:spec:badges status dynamic=true
+<!-- promat:spec:badges example
 static|label=Promat|message=Managed
 -->
-<!-- promat:begin:badges status -->
+<!-- promat:begin:badges example -->
 Promat generated Markdown goes here.
-<!-- promat:end:badges status -->
+<!-- promat:end:badges example -->
 ```
 
 Edit the spec, not the generated region. Direct edits inside generated regions are treated as drift.
