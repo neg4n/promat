@@ -2,7 +2,7 @@
 
 Promat DSL is a small, line‑based language embedded in GitHub Markdown. You use it to declare what promat should generate in specific README sections. Promat reads the DSL and replaces the matching content region.
 
-In v0, `promat-action` generates **`badges`** sections only. Other section types are reserved (see §4.2).
+In v0, `promat-action` generates **`badges`**, **`contributors`** and **`license`** sections. `install` and `related-projects` are reserved (see §4.4).
 
 ---
 
@@ -22,7 +22,7 @@ Each promat‑managed section has:
 ```
 
 - The header is the first line of the comment; DSL starts on the next line. DSL on the header line is not read.
-- `<section-type>`: `badges` (generated in v0) | `contributors` | `install` | `license` | `related-projects` (reserved).
+- `<section-type>`: `badges` | `contributors` | `license` (generated in v0) | `install` | `related-projects` (reserved).
 - `<section-id>`: identifier used to pair spec and region. Use `[A-Za-z0-9_-]+`.
 - `dynamic=true|false` (default `false`): informational in v0. Every section is regenerated on every run; the flag is recorded and logged only.
 - All tokens are case‑sensitive. A header with an unknown type or a `dynamic` value other than `true`/`false` is not a promat comment at all.
@@ -178,22 +178,71 @@ npm-downloads|package=@promat/parser|period=year
 <!-- promat:end:badges top -->
 ```
 
-### 4.2 Reserved section types
+### 4.2 `contributors`
 
-`contributors`, `install`, `license` and `related-projects` are parsed but not generated in v0. `promat-action` fails the whole run if a file contains a region of one of these types. The planned keys are listed for reference only.
+Renders a [contrib.rocks](https://contrib.rocks) avatar grid that links to the repository's GitHub contributors graph. The image is served live by contrib.rocks, so the region only changes when the spec does.
 
-#### `contributors`
+**Entry kinds**
 
-- `config`: `owner`, `repo`, `provider` (e.g. `github-graph`, `contrib.rocks`), `width`, `height`, `href`, `title`.
+- `config` (optional): the only entry kind. Only the first `config` line is used.
+
+**Keys**
+
+- `repository` (`owner/repo` or URL), or `owner` and `repo`. Default: the repository the action runs in.
+- `max`: most avatars to show (contrib.rocks default 100).
+- `columns`: avatars per row (contrib.rocks default 12).
+- `anon`: `true` to include anonymous contributors (default `false`).
+- `alt` (default `Contributors to <owner>/<repo>`), `href` (default `https://github.com/<owner>/<repo>/graphs/contributors`).
+
+**Example**
+
+```md
+<!-- promat:spec:contributors people
+config|max=24|columns=8
+-->
+<!-- promat:begin:contributors people -->
+<!-- promat:end:contributors people -->
+```
+
+### 4.3 `license`
+
+Renders a one‑line license notice whose copyright range ends at the current year (UTC):
+
+```text
+Released under the [MIT](LICENSE) license. Copyright © 2025–2026 Igor Klepacki (Enfour Digital, neg4n).
+```
+
+**Entry kinds**
+
+- `config` (required): the only entry kind. Only the first `config` line is used.
+
+**Keys**
+
+- `license` (required): the license name or SPDX id, for example `MIT` or `Apache-2.0`.
+- `holder` (required): the copyright holder. Quote it when it contains spaces.
+- `since`: the first year of the range. Omitted, or equal to the current year, renders a single year.
+- `href` (default `LICENSE`): the link target for the license name.
+
+**Example**
+
+```md
+<!-- promat:spec:license legal
+config|license=MIT|holder="Igor Klepacki (Enfour Digital, neg4n)"|since=2025
+-->
+<!-- promat:begin:license legal -->
+<!-- promat:end:license legal -->
+```
+
+License files need no Promat comments. `promat-action` separately extends the last year or year range on each `Copyright` line of `LICENSE`, `LICENCE` and `COPYING` files to the current year (`2025` → `2025-2026`). Lines without a year, lines already current, and the Free Software Foundation notice inside GPL texts are left alone.
+
+### 4.4 Reserved section types
+
+`install` and `related-projects` are parsed but not generated in v0. `promat-action` fails the whole run if a file contains a region of one of these types. The planned keys are listed for reference only.
 
 #### `install`
 
 - `config`: `package`, `heading`, `default-scope` (`prod` | `dev` | `global`), `extra-packages`.
 - `manager` (one per tool): `tool` (`npm` | `pnpm` | `yarn` | `bun`), `scope`, `flags`, `label`, `package`, `extra-packages`.
-
-#### `license`
-
-- `config`: `owner`, `repo`, `license` (e.g. `MIT`), `variant` (`full` | `summary` | `link-only`), `source-file`, `year`, `holder`, `heading`.
 
 #### `related-projects`
 
@@ -204,7 +253,7 @@ npm-downloads|package=@promat/parser|period=year
 
 ## 5. Validation and errors
 
-- Hard failures (the run stops): a spec error in a section, a region without a spec, a reserved section type, or a badges section that renders no badges.
+- Hard failures (the run stops): a spec error in a section, a region without a spec, a reserved section type, a badges section that renders no badges, or a `contributors` or `license` section with a missing or invalid key.
 - Soft failures (warning, badge dropped): an unknown badge type, or invalid badge options such as an unsupported `style` or `period`, or a missing required key.
 - `spec-lex` errors: an unterminated quote, an invalid escape, or an unexpected character.
 - `spec-parse` errors: a missing `|key=value`, a missing `=`, or unquoted spaces in a value.

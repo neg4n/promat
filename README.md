@@ -13,14 +13,14 @@ static|label=Scope|message=Badges-v0|href=https://github.com/neg4n/promat
 
 <!-- promat:end:badges status -->
 
-Promat v0 ships as a GitHub Action for managed badge sections. You write a small Promat spec in HTML comments, Promat regenerates the owned region, and the action opens a pull request when generated output changes.
+Promat v0 ships as a GitHub Action for managed badge, contributor and license sections, and keeps license-file years current. You write a small Promat spec in HTML comments, Promat regenerates the owned region, and the action opens a pull request when generated output changes.
 
 ## Use It
 
 Call the reusable workflow and pin it by full release commit SHA (see `RELEASES.md`). The job runs the Promat action from that same commit.
 
 ```yaml
-name: Refresh README badges
+name: Refresh README
 
 on:
   push:

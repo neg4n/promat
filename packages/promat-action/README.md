@@ -1,6 +1,6 @@
 # promat-action
 
-Promat Action regenerates Promat-managed badge sections in Markdown files and opens a pull request when generated output changes.
+Promat Action regenerates Promat-managed sections (badges, contributors, license) in Markdown files, extends copyright years in license files, and opens a pull request when anything changes.
 
 ## Usage
 
@@ -30,12 +30,18 @@ Pin the full release commit SHA from `RELEASES.md`. Version tags exist for immut
 ## Inputs
 
 - `token`: GitHub token for API access and pull request creation. Defaults to `${{ github.token }}`.
-- `readme`: Path or glob for README files containing Promat badge sections. Defaults to `README.md`.
+- `readme`: Path or glob for README files containing Promat sections. Defaults to `README.md`.
 - `base`: Base branch to open pull requests against. Defaults to the repository default branch.
-- `commit-message`: Commit message used for generated badge updates.
-- `pr-title`: Pull request title used for generated badge updates.
+- `commit-message`: Commit message used for Promat updates.
+- `pr-title`: Pull request title used for Promat updates.
 - `pr-body`: Pull request body text.
 - `cache-key-suffix`: Optional suffix to namespace the Promat cache key.
+- `license-files`: Newline-separated globs for license files. Empty uses every `LICENSE`, `LICENCE` and `COPYING` file (plain, `.md` or `.txt`) outside `node_modules`.
+- `bump-license-years`: `false` leaves license files untouched. Defaults to `true`.
+
+## License Files
+
+License files need no Promat comments. On each run Promat extends the last year or year range on every `Copyright` line to the current UTC year, so `Copyright (c) 2025 Jane Doe` becomes `Copyright (c) 2025-2026 Jane Doe`. Lines without a year, lines already current, and the Free Software Foundation notice inside GPL texts are left alone. Changed license files go into the same update PR.
 
 ## Outputs
 
@@ -44,7 +50,7 @@ Pin the full release commit SHA from `RELEASES.md`. Version tags exist for immut
 
 ## Drift Policy
 
-- Badge specs are the source of truth; generated regions are owned output.
+- Specs are the source of truth; generated regions are owned output.
 - Every run regenerates every region. When the output differs from the file, Promat opens a PR that changes only the managed regions.
 - If a region matches neither the current output nor any output Promat recorded for the same spec, Promat fails: someone edited generated content directly. This check needs the cached manifest from an earlier run.
 

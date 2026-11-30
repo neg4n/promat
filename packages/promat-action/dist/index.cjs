@@ -136584,7 +136584,7 @@ function createTempDirectory() {
 function getArchiveFileSizeInBytes(filePath) {
     return fs__namespace.statSync(filePath).size;
 }
-function resolvePaths(patterns) {
+function resolvePaths$1(patterns) {
     return __awaiter$7(this, void 0, void 0, function* () {
         var _a, e_1, _b, _c;
         var _d;
@@ -160837,7 +160837,7 @@ function saveCacheV1(paths_1, key_1, options_1) {
         var _a, _b, _c, _d, _e, _f;
         const compressionMethod = yield getCompressionMethod();
         let cacheId = -1;
-        const cachePaths = yield resolvePaths(paths);
+        const cachePaths = yield resolvePaths$1(paths);
         debug('Cache Paths:');
         debug(`${JSON.stringify(cachePaths)}`);
         if (cachePaths.length === 0) {
@@ -160940,7 +160940,7 @@ function saveCacheV2(paths_1, key_1, options_1) {
         const compressionMethod = yield getCompressionMethod();
         const twirpClient = internalCacheTwirpClient();
         let cacheId = -1;
-        const cachePaths = yield resolvePaths(paths);
+        const cachePaths = yield resolvePaths$1(paths);
         debug('Cache Paths:');
         debug(`${JSON.stringify(cachePaths)}`);
         if (cachePaths.length === 0) {
@@ -199575,9 +199575,118 @@ function isUint8Array(value) {
   )
 }
 
+const DEFAULT_LICENSE_FILES = [
+    '**/LICENSE',
+    '**/LICENSE.md',
+    '**/LICENSE.txt',
+    '**/LICENCE',
+    '**/LICENCE.md',
+    '**/LICENCE.txt',
+    '**/COPYING',
+    '!**/node_modules/**',
+    '!**/.promat/**',
+].join('\n');
+const COPYRIGHT_LINE = /^\s*copyright\b/i;
+const FOREIGN_NOTICE = /free software foundation/i;
+const YEAR_OR_RANGE = /(?<![\d-])((?:19|20)\d{2})(?:(\s*[-–—]\s*)((?:19|20)\d{2}))?(?![\d-])/g;
+const bumpCopyrightYears = (text, year) => {
+    const lineEnding = text.includes('\r\n') ? '\r\n' : '\n';
+    return text
+        .split(/\r?\n/)
+        .map(line => {
+        if (!COPYRIGHT_LINE.test(line) || FOREIGN_NOTICE.test(line)) {
+            return line;
+        }
+        const last = [...line.matchAll(YEAR_OR_RANGE)].at(-1);
+        const start = last?.[1];
+        if (last?.index === undefined || start === undefined) {
+            return line;
+        }
+        const end = Number(last[3] ?? start);
+        if (end >= year) {
+            return line;
+        }
+        const separator = last[2] ?? '-';
+        const replacement = `${start}${separator}${year}`;
+        return line.slice(0, last.index) + replacement + line.slice(last.index + last[0].length);
+    })
+        .join(lineEnding);
+};
+
+class SectionRenderError extends Error {
+}
+const configParams = (spec) => spec.entries.find(entry => entry.kind === 'config')?.params ?? {};
+const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const resolveRepository = (params, fallback) => {
+    const explicit = params['repository'] ??
+        (params['owner'] && params['repo'] ? `${params['owner']}/${params['repo']}` : undefined);
+    const repository = (explicit ?? fallback ?? '')
+        .replace(/^https?:\/\/github\.com\//, '')
+        .replace(/\.git$/, '')
+        .replace(/\/$/, '');
+    if (!REPOSITORY_PATTERN.test(repository)) {
+        throw new SectionRenderError(explicit === undefined && fallback === undefined
+            ? 'needs `repository=owner/repo` (or `owner` and `repo`).'
+            : `has an invalid repository "${repository}". Use owner/repo.`);
+    }
+    return repository;
+};
+const positiveInteger = (params, key) => {
+    const value = params[key];
+    if (value === undefined) {
+        return undefined;
+    }
+    if (!/^[1-9]\d*$/.test(value)) {
+        throw new SectionRenderError(`has an invalid \`${key}\` "${value}". Use a positive integer.`);
+    }
+    return Number(value);
+};
+const renderContributorsMarkdown = (spec, environment) => {
+    const params = configParams(spec);
+    const repository = resolveRepository(params, environment.repository);
+    const max = positiveInteger(params, 'max');
+    const columns = positiveInteger(params, 'columns');
+    const anon = params['anon'];
+    if (anon !== undefined && anon !== 'true' && anon !== 'false') {
+        throw new SectionRenderError(`has an invalid \`anon\` "${anon}". Use true or false.`);
+    }
+    const query = new URLSearchParams({ repo: repository });
+    if (max !== undefined)
+        query.set('max', String(max));
+    if (columns !== undefined)
+        query.set('columns', String(columns));
+    if (anon === 'true')
+        query.set('anon', '1');
+    const alt = params['alt'] ?? `Contributors to ${repository}`;
+    const href = params['href'] ?? `https://github.com/${repository}/graphs/contributors`;
+    return `[![${alt}](https://contrib.rocks/image?${query.toString()})](${href})`;
+};
+const YEAR_PATTERN = /^\d{4}$/;
+const formatYearRange = (since, year) => since === undefined || since >= year ? String(year) : `${since}–${year}`;
+const renderLicenseMarkdown = (spec, environment) => {
+    const params = configParams(spec);
+    const license = params['license'];
+    const holder = params['holder'];
+    const since = params['since'];
+    if (!license) {
+        throw new SectionRenderError('needs `license`, for example `license=MIT`.');
+    }
+    if (!holder) {
+        throw new SectionRenderError('needs `holder`, the copyright holder.');
+    }
+    if (since !== undefined && !YEAR_PATTERN.test(since)) {
+        throw new SectionRenderError(`has an invalid \`since\` "${since}". Use a four-digit year.`);
+    }
+    const href = params['href'] ?? 'LICENSE';
+    const years = formatYearRange(since === undefined ? undefined : Number(since), environment.year);
+    const period = holder.endsWith('.') ? '' : '.';
+    return `Released under the [${license}](${href}) license. Copyright © ${years} ${holder}${period}`;
+};
+
 const MANIFEST_VERSION = 2;
 const MAX_RECORDED_HASHES = 20;
 const DEFAULT_README = 'README.md';
+const DEFAULT_COMMIT_MESSAGE = 'chore: refresh promat-managed content [skip ci]';
 const BADGE_VARIANTS = new Set(Object.keys(availableVariantsMap));
 const noop = () => undefined;
 const promatError = (message) => new Error(`Promat action error: ${message}`);
@@ -199875,7 +199984,39 @@ const evaluatePromatFile = (args) => {
         record: recordSections(currentManifest, generatedManifest, cachedSections),
     };
 };
-const renderSection = (context, reportMessage) => {
+const SUPPORTED_SECTION_TYPES = ['badges', 'contributors', 'license'];
+const renderSectionBody = (spec, environment, reportMessage) => {
+    switch (spec.sectionType) {
+        case 'badges': {
+            const markdown = renderBadgesMarkdown(spec, reportMessage);
+            if (!markdown) {
+                throw promatError(`badges section "${spec.sectionId}" produced no output.`);
+            }
+            return markdown;
+        }
+        case 'contributors':
+        case 'license':
+            try {
+                return spec.sectionType === 'contributors'
+                    ? renderContributorsMarkdown(spec, environment)
+                    : renderLicenseMarkdown(spec, environment);
+            }
+            catch (error) {
+                if (error instanceof SectionRenderError) {
+                    throw promatError(`${spec.sectionType} section "${spec.sectionId}" ${error.message}`);
+                }
+                throw error;
+            }
+        case 'install':
+        case 'related-projects':
+            throw promatError(`section type "${spec.sectionType}" is not supported yet. Supported types: ${SUPPORTED_SECTION_TYPES.join(', ')}.`);
+        default: {
+            const _exhaustive = spec.sectionType;
+            return _exhaustive;
+        }
+    }
+};
+const renderSection = (context, environment, reportMessage) => {
     const spec = context.spec;
     if (!spec) {
         throw promatError(`section "${context.sectionType}:${context.sectionId}" is missing its spec block.`);
@@ -199883,21 +200024,19 @@ const renderSection = (context, reportMessage) => {
     if (spec.errors.length > 0) {
         throw promatError(`section "${context.sectionType}:${context.sectionId}" has ${spec.errors.length} spec error(s).`);
     }
-    if (context.sectionType !== 'badges') {
-        throw promatError(`section type "${context.sectionType}" is not supported in promat-action v0. Supported types: badges.`);
-    }
-    const markdown = renderBadgesMarkdown(spec, reportMessage);
-    if (!markdown) {
-        throw promatError(`badges section "${context.sectionId}" produced no output.`);
-    }
-    return context.replace(markdown);
+    return context.replace(renderSectionBody(spec, environment, reportMessage));
 };
-const generateMarkdown = async (input, onMessage) => {
+const generateMarkdown = async (input, options = {}) => {
+    const { onMessage } = options;
+    const environment = {
+        year: options.year ?? new Date().getUTCFullYear(),
+        ...(options.repository ? { repository: options.repository } : {}),
+    };
     const file = await unified()
         .use(remarkParse)
         .use(remarkGfm)
         .use(remarkPromat, {
-        onSection: async (context) => renderSection(context, message => onMessage?.(message)),
+        onSection: async (context) => renderSection(context, environment, message => onMessage?.(message)),
         onError: (error) => {
             onMessage?.(error.message);
         },
@@ -199947,7 +200086,7 @@ const buildCacheKey = (repo, base, readmeInput, suffix) => {
     }
     return parts.join('-');
 };
-const resolveReadmePaths = async (pattern) => {
+const resolvePaths = async (pattern) => {
     const globber = await create(pattern, {
         followSymbolicLinks: false,
     });
@@ -199974,11 +200113,14 @@ const run = async () => {
     const readmeInput = getInput('readme') || DEFAULT_README;
     const token = getInput('token') || process.env['GITHUB_TOKEN'];
     const baseInput = getInput('base');
-    const commitMessage = getInput('commit-message') || 'chore: refresh promat-managed badges [skip ci]';
-    const prTitle = getInput('pr-title') || 'chore: refresh promat-managed badges [skip ci]';
+    const commitMessage = getInput('commit-message') || DEFAULT_COMMIT_MESSAGE;
+    const prTitle = getInput('pr-title') || DEFAULT_COMMIT_MESSAGE;
     const prBody = getInput('pr-body') ||
-        'Automated Promat update for badge-managed README sections. Resolve any drift by editing the promat spec instead of the generated block.';
+        'Automated Promat update for managed README sections and license years. Resolve any drift by editing the promat spec instead of the generated block.';
     const cacheSuffix = getInput('cache-key-suffix');
+    const licenseFilesInput = getInput('license-files') || DEFAULT_LICENSE_FILES;
+    const bumpLicenseYears = getInput('bump-license-years') !== 'false';
+    const year = new Date().getUTCFullYear();
     if (!token) {
         throw promatError('missing GitHub token. Provide the token input or GITHUB_TOKEN.');
     }
@@ -199992,7 +200134,7 @@ const run = async () => {
             return;
         }
     }
-    const readmePaths = await resolveReadmePaths(readmeInput);
+    const readmePaths = await resolvePaths(readmeInput);
     if (readmePaths.length === 0) {
         throw promatError(`no README files found for pattern: ${readmeInput}`);
     }
@@ -200017,8 +200159,10 @@ const run = async () => {
     for (const filePath of readmePaths) {
         const relativePath = path$4.relative(workspaceRoot, filePath);
         const original = await fs$3.readFile(filePath, 'utf8');
-        const generated = await generateMarkdown(original, message => {
-            warning(`${relativePath}: ${message}`);
+        const generated = await generateMarkdown(original, {
+            onMessage: message => warning(`${relativePath}: ${message}`),
+            repository: repoSlug,
+            year,
         });
         const evaluation = evaluatePromatFile({
             original,
@@ -200039,6 +200183,22 @@ const run = async () => {
         const artifactPath = path$4.join(artifactDir, relativePath);
         await mkdirP(path$4.dirname(artifactPath));
         await fs$3.writeFile(artifactPath, generated, 'utf8');
+    }
+    if (bumpLicenseYears) {
+        const readmeSet = new Set(readmePaths);
+        for (const filePath of await resolvePaths(licenseFilesInput)) {
+            if (readmeSet.has(filePath)) {
+                continue;
+            }
+            const original = await fs$3.readFile(filePath, 'utf8');
+            const bumped = bumpCopyrightYears(original, year);
+            if (bumped !== original) {
+                const relativePath = path$4.relative(workspaceRoot, filePath);
+                info(`Extending copyright years to ${year} in ${relativePath}.`);
+                hasDiff = true;
+                updatedFiles.push({ filePath, relativePath, content: bumped });
+            }
+        }
     }
     const manifest = {
         version: MANIFEST_VERSION,
@@ -200102,11 +200262,16 @@ if (isDirectRun()) {
     });
 }
 
+exports.DEFAULT_LICENSE_FILES = DEFAULT_LICENSE_FILES;
 exports.buildSectionManifest = buildSectionManifest;
+exports.bumpCopyrightYears = bumpCopyrightYears;
 exports.evaluatePromatFile = evaluatePromatFile;
+exports.formatYearRange = formatYearRange;
 exports.generateMarkdown = generateMarkdown;
 exports.hashContent = hashContent;
 exports.parsePromatSections = parsePromatSections;
 exports.renderBadgesMarkdown = renderBadgesMarkdown;
+exports.renderContributorsMarkdown = renderContributorsMarkdown;
+exports.renderLicenseMarkdown = renderLicenseMarkdown;
 exports.run = run;
 //# sourceMappingURL=index.cjs.map

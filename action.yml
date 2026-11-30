@@ -1,5 +1,5 @@
 name: promat-action
-description: Regenerate Promat-managed badge sections and open update PRs
+description: Regenerate Promat-managed README sections, extend license years, and open update PRs
 author: neg4n
 branding:
   icon: refresh-cw
@@ -10,7 +10,7 @@ inputs:
     required: true
     default: ${{ github.token }}
   readme:
-    description: Path or glob for README files containing Promat badge sections
+    description: Path or glob for README files containing Promat sections
     required: false
     default: README.md
   base:
@@ -20,19 +20,27 @@ inputs:
   commit-message:
     description: Commit message for Promat update pull requests
     required: false
-    default: 'chore: refresh promat badges [skip ci]'
+    default: 'chore: refresh promat-managed content [skip ci]'
   pr-title:
-    description: Pull request title for generated badge updates
+    description: Pull request title for Promat update pull requests
     required: false
-    default: 'chore: refresh promat badges [skip ci]'
+    default: 'chore: refresh promat-managed content [skip ci]'
   pr-body:
     description: Pull request body text
     required: false
-    default: Automated Promat update for managed badge sections.
+    default: Automated Promat update for managed README sections and license years.
   cache-key-suffix:
     description: Optional suffix to namespace the Promat cache key
     required: false
     default: ''
+  license-files:
+    description: Newline-separated globs for license files whose copyright years are extended to the current year (empty uses LICENSE, LICENCE and COPYING files anywhere outside node_modules)
+    required: false
+    default: ''
+  bump-license-years:
+    description: Set to false to leave license files untouched
+    required: false
+    default: 'true'
 outputs:
   changed:
     description: Whether Promat generated updated README content

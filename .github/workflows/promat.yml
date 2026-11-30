@@ -1,6 +1,6 @@
 name: Promat
 
-# Reusable workflow: refresh Promat-managed README sections and open an update PR.
+# Reusable workflow: refresh Promat-managed README sections, extend license years, and open an update PR.
 #
 # Callers pin this file by full commit SHA. The job then runs the Promat action
 # from that same commit, so one pin covers both the workflow and the action.
@@ -36,6 +36,14 @@ on:
         description: Optional suffix to namespace the Promat cache key
         type: string
         default: ''
+      license-files:
+        description: Newline-separated globs for license files to extend to the current year (empty uses the action default)
+        type: string
+        default: ''
+      bump-license-years:
+        description: Set to false to leave license files untouched
+        type: boolean
+        default: true
       app-client-id:
         description: GitHub App client ID. When set, the job uses an App installation token.
         type: string
@@ -105,3 +113,5 @@ jobs:
           pr-title: ${{ inputs.pr-title }}
           pr-body: ${{ inputs.pr-body }}
           cache-key-suffix: ${{ inputs.cache-key-suffix }}
+          license-files: ${{ inputs.license-files }}
+          bump-license-years: ${{ inputs.bump-license-years }}
