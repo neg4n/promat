@@ -4,15 +4,16 @@ Use this reference when adding Promat to another repository or reviewing Promat 
 
 ## Secure Defaults
 
-- Pin Promat by full release commit SHA, not by tag.
-- Current public release pin: `19ba3bc43b203d7d757b2afec7ec58ab55b57acc`.
+- Prefer the reusable workflow `neg4n/promat/.github/workflows/promat.yml`; it runs the action from the same commit it is pinned to.
+- Pin Promat by full release commit SHA, not by tag. Take the current pin from `RELEASES.md` in the Promat repository.
+- Require `v0.3.0` or later. `v0.2.x` releases have no root `action.yml` and ship an invalid action manifest.
 - Pin third-party workflow actions by full commit SHA.
 - Grant only required permissions: `contents: write` and `pull-requests: write`.
 - Do not use `permissions: write-all`.
 - Avoid running write-token Promat jobs on untrusted pull request code.
 - Prefer `workflow_dispatch`, scheduled maintenance, or trusted `push` to the default branch.
-- Keep `fetch-depth: 0` so Promat can work with repository history.
-- Keep `persist-credentials: true` when Promat must push an update branch.
+- Use a GitHub App token (`app-client-id` input plus `app-private-key` secret) when update PRs must trigger CI; `GITHUB_TOKEN` PRs do not.
+- Store the App client ID as a repository or organization variable and the private key as a secret; never commit either.
 
 ## Ready Workflow
 
@@ -26,19 +27,15 @@ on:
 
 jobs:
   promat:
-    runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
-    steps:
-      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: true
-
-      - uses: neg4n/promat@19ba3bc43b203d7d757b2afec7ec58ab55b57acc
-        with:
-          readme: README.md
+    uses: neg4n/promat/.github/workflows/promat.yml@<release-commit-sha>
+    with:
+      readme: README.md
+      app-client-id: ${{ vars.PROMAT_APP_CLIENT_ID }}
+    secrets:
+      app-private-key: ${{ secrets.PROMAT_APP_PRIVATE_KEY }}
 ```
 
 ## README Authoring
@@ -51,7 +48,7 @@ jobs:
 
 ## Review Checklist
 
-- Workflow uses full SHAs for `actions/checkout` and `neg4n/promat`.
+- Workflow pins `neg4n/promat` (reusable workflow or action) and any third-party actions by full SHA.
 - Workflow is not triggered by untrusted pull request code with write permissions.
 - README has matching `promat:spec`, `promat:begin`, and `promat:end` markers.
 - Section IDs are stable and descriptive.

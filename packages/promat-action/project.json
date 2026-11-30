@@ -22,7 +22,13 @@
       "outputs": ["{projectRoot}/coverage"],
       "options": {
         "command": "pnpm exec vitest run --config vitest.config.ts --project promat-action"
-      }
+      },
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/action.yml",
+        "{workspaceRoot}/.github/workflows/promat.yml"
+      ]
     },
     "typecheck": {
       "executor": "nx:run-commands",

@@ -1,0 +1,20 @@
+name: Refresh README
+
+# Dogfoods the reusable Promat workflow from this repository's own commit.
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  promat:
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/promat.yml
+    with:
+      readme: README.md
+      app-client-id: ${{ vars.PROMAT_APP_CLIENT_ID }}
+    secrets:
+      app-private-key: ${{ secrets.PROMAT_APP_PRIVATE_KEY }}
