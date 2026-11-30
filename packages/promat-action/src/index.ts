@@ -46,8 +46,14 @@ export type SectionManifest = Readonly<{
   contentHash: string
 }>
 
+/** What a past run accepted for a section: the spec it saw and every content hash it produced or found for that spec. */
+export type SectionRecord = Readonly<{
+  specHash: string
+  contentHashes: ReadonlyArray<string>
+}>
+
 export type FileManifest = Readonly<{
-  sections: Readonly<Record<string, SectionManifest>>
+  sections: Readonly<Record<string, SectionRecord>>
 }>
 
 export type Manifest = Readonly<{
@@ -64,9 +70,11 @@ export type FileEvaluation = Readonly<{
   dynamicChanged: boolean
   hasChanges: boolean
   driftMessage: string | undefined
+  record: Readonly<Record<string, SectionRecord>>
 }>
 
-const MANIFEST_VERSION = 1
+const MANIFEST_VERSION = 2
+const MAX_RECORDED_HASHES = 20
 const DEFAULT_README = 'README.md'
 
 type SpecEntry = PromatSectionSpec['entries'][number]
@@ -279,8 +287,36 @@ export const renderBadgesMarkdown = (
   return badges.map(makeBadgeMarkdown).join(' ')
 }
 
-export const parsePromatSections = (markdown: string): ReadonlyArray<SectionInfo> => {
-  const lines = markdown.split(/\r?\n/)
+const FENCE_PATTERN = /^ {0,3}(`{3,}|~{3,})/
+
+/** Blanks fenced code lines so example markers inside code blocks are not treated as live sections. */
+const maskFencedCode = (lines: ReadonlyArray<string>): ReadonlyArray<string> => {
+  let openFence: string | undefined
+
+  return lines.map(line => {
+    const fence = FENCE_PATTERN.exec(line)?.[1]
+    if (openFence === undefined) {
+      if (fence) {
+        openFence = fence
+        return ''
+      }
+      return line
+    }
+
+    if (fence && fence[0] === openFence[0] && fence.length >= openFence.length) {
+      openFence = undefined
+    }
+    return ''
+  })
+}
+
+type LocatedSection = Readonly<{ section: SectionInfo; begin: number; end: number }>
+
+export const parsePromatSections = (markdown: string): ReadonlyArray<SectionInfo> =>
+  locatePromatSections(markdown.split(/\r?\n/)).map(located => located.section)
+
+const locatePromatSections = (lines: ReadonlyArray<string>): ReadonlyArray<LocatedSection> => {
+  const scanLines = maskFencedCode(lines)
   const specMap = new Map<
     string,
     { sectionType: PromatSectionType; sectionId: string; specText: string; dynamic: boolean }
@@ -291,7 +327,7 @@ export const parsePromatSections = (markdown: string): ReadonlyArray<SectionInfo
   >()
   const endMap = new Map<string, number>()
 
-  for (const match of markdown.matchAll(/<!--\s+[\s\S]*?\s+-->/g)) {
+  for (const match of scanLines.join('\n').matchAll(/<!--\s+[\s\S]*?\s+-->/g)) {
     const comment = parsePromatComment(match[0])
     if (!comment || comment.kind !== 'spec') {
       continue
@@ -306,7 +342,7 @@ export const parsePromatSections = (markdown: string): ReadonlyArray<SectionInfo
     })
   }
 
-  lines.forEach((line, index) => {
+  scanLines.forEach((line, index) => {
     const comment = parsePromatComment(line.trim())
     if (!comment) {
       return
@@ -328,7 +364,7 @@ export const parsePromatSections = (markdown: string): ReadonlyArray<SectionInfo
     }
   })
 
-  const sections: SectionInfo[] = []
+  const sections: LocatedSection[] = []
 
   for (const [key, begin] of beginMap.entries()) {
     const end = endMap.get(key)
@@ -338,12 +374,16 @@ export const parsePromatSections = (markdown: string): ReadonlyArray<SectionInfo
 
     const spec = specMap.get(key)
     sections.push({
-      key,
-      sectionType: begin.sectionType,
-      sectionId: begin.sectionId,
-      dynamic: spec?.dynamic ?? false,
-      specText: spec?.specText ?? '',
-      content: lines.slice(begin.line + 1, end).join('\n'),
+      section: {
+        key,
+        sectionType: begin.sectionType,
+        sectionId: begin.sectionId,
+        dynamic: spec?.dynamic ?? false,
+        specText: spec?.specText ?? '',
+        content: lines.slice(begin.line + 1, end).join('\n'),
+      },
+      begin: begin.line,
+      end,
     })
   }
 
@@ -368,20 +408,50 @@ export const buildSectionManifest = (
 
 const findManagedDrift = (
   currentManifest: Readonly<Record<string, SectionManifest>>,
-  cachedManifest: Readonly<Record<string, SectionManifest>>
+  generatedManifest: Readonly<Record<string, SectionManifest>>,
+  cachedSections: Readonly<Record<string, SectionRecord>>
 ): string | undefined => {
   for (const [key, current] of Object.entries(currentManifest)) {
-    const previous = cachedManifest[key]
-    if (!previous) {
+    const previous = cachedSections[key]
+    if (!previous || previous.specHash !== current.specHash) {
       continue
     }
 
-    if (current.specHash === previous.specHash && current.contentHash !== previous.contentHash) {
+    if (current.contentHash === generatedManifest[key]?.contentHash) {
+      continue
+    }
+
+    if (!previous.contentHashes.includes(current.contentHash)) {
       return `managed section "${key}" was edited directly. Update the promat spec instead of editing generated content.`
     }
   }
 
   return undefined
+}
+
+const recordSections = (
+  currentManifest: Readonly<Record<string, SectionManifest>>,
+  generatedManifest: Readonly<Record<string, SectionManifest>>,
+  cachedSections: Readonly<Record<string, SectionRecord>>
+): Readonly<Record<string, SectionRecord>> => {
+  const record: Record<string, SectionRecord> = {}
+
+  for (const [key, generated] of Object.entries(generatedManifest)) {
+    const current = currentManifest[key]
+    const previous = cachedSections[key]
+    const hashes = [
+      generated.contentHash,
+      ...(current?.specHash === generated.specHash ? [current.contentHash] : []),
+      ...(previous?.specHash === generated.specHash ? previous.contentHashes : []),
+    ]
+
+    record[key] = {
+      specHash: generated.specHash,
+      contentHashes: [...new Set(hashes)].slice(0, MAX_RECORDED_HASHES),
+    }
+  }
+
+  return record
 }
 
 const hasDynamicDiff = (
@@ -401,7 +471,7 @@ const hasDynamicDiff = (
 export const evaluatePromatFile = (args: {
   original: string
   generated: string
-  cachedSections: Readonly<Record<string, SectionManifest>> | undefined
+  cachedSections: Readonly<Record<string, SectionRecord>> | undefined
 }): FileEvaluation => {
   const currentSections = parsePromatSections(args.original)
   const generatedSections = parsePromatSections(args.generated)
@@ -416,7 +486,8 @@ export const evaluatePromatFile = (args: {
     generatedManifest,
     dynamicChanged: hasDynamicDiff(currentManifest, generatedManifest),
     hasChanges: args.generated !== args.original,
-    driftMessage: findManagedDrift(currentManifest, cachedSections),
+    driftMessage: findManagedDrift(currentManifest, generatedManifest, cachedSections),
+    record: recordSections(currentManifest, generatedManifest, cachedSections),
   }
 }
 
@@ -474,7 +545,27 @@ export const generateMarkdown = async (
     onMessage?.(message.message)
   }
 
-  return String(file)
+  return spliceManagedRegions(input, String(file))
+}
+
+/** Copies generated region bodies into the original text, leaving everything outside the regions byte-for-byte intact. */
+const spliceManagedRegions = (original: string, rendered: string): string => {
+  const renderedContent = new Map(
+    parsePromatSections(rendered).map(section => [section.key, section.content])
+  )
+  const lineEnding = original.includes('\r\n') ? '\r\n' : '\n'
+  const lines = original.split(/\r?\n/)
+  const regions = [...locatePromatSections(lines)].sort((left, right) => right.begin - left.begin)
+
+  for (const region of regions) {
+    const content = renderedContent.get(region.section.key)
+    if (content === undefined) {
+      continue
+    }
+    lines.splice(region.begin + 1, region.end - region.begin - 1, ...content.split('\n'))
+  }
+
+  return lines.join(lineEnding)
 }
 
 const readManifest = async (filePath: string): Promise<Manifest | undefined> => {
@@ -574,10 +665,12 @@ export const run = async (): Promise<void> => {
   await io.mkdirP(artifactDir)
 
   const repoSlug = `${context.repo.owner}/${context.repo.repo}`
-  const cacheKey = buildCacheKey(repoSlug, baseBranch, readmeInput, cacheSuffix)
+  // Cache entries are immutable, so each run saves under a fresh key and restores the newest by prefix.
+  const cacheKeyPrefix = `${buildCacheKey(repoSlug, baseBranch, readmeInput, cacheSuffix)}-`
+  const cacheKey = `${cacheKeyPrefix}${context.runId}-${context.runAttempt}`
   const cacheFile = path.join(cacheDir, 'manifest.json')
 
-  await cache.restoreCache([cacheFile], cacheKey)
+  await cache.restoreCache([cacheFile], cacheKey, [cacheKeyPrefix])
   const cachedManifest =
     (await readManifest(cacheFile)) ??
     ({
@@ -611,13 +704,11 @@ export const run = async (): Promise<void> => {
       core.info(`Dynamic promat content changed in ${relativePath}.`)
     }
 
+    persistedFiles[relativePath] = { sections: evaluation.record }
+
     if (evaluation.hasChanges) {
       hasDiff = true
       updatedFiles.push({ filePath, relativePath, content: generated })
-    } else {
-      persistedFiles[relativePath] = {
-        sections: evaluation.generatedManifest,
-      }
     }
 
     const artifactPath = path.join(artifactDir, relativePath)

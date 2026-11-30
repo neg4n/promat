@@ -235,36 +235,6 @@ const findMatchingEnd = (
   return -1
 }
 
-const findMatchingBegin = (
-  children: ReadonlyArray<Node>,
-  startIndex: number,
-  sectionType: PromatSectionType,
-  sectionId: string
-) => {
-  for (let index = startIndex; index < children.length; index += 1) {
-    const node = children[index]
-    if (node?.type !== 'html') {
-      continue
-    }
-
-    const htmlNode = node as { value?: string }
-    if (typeof htmlNode.value !== 'string') {
-      continue
-    }
-
-    const comment = parsePromatComment(htmlNode.value)
-    if (!comment || comment.kind !== 'begin') {
-      continue
-    }
-
-    if (comment.sectionType === sectionType && comment.sectionId === sectionId) {
-      return index
-    }
-  }
-
-  return -1
-}
-
 const collectSpecs = (
   parent: Parent,
   specs: Map<string, PromatSpecEntry>,
@@ -281,14 +251,7 @@ const collectSpecs = (
       if (typeof htmlNode.value === 'string') {
         const comment = parsePromatComment(htmlNode.value)
         if (comment?.kind === 'spec') {
-          const beginIndex = findMatchingBegin(
-            children,
-            index + 1,
-            comment.sectionType,
-            comment.sectionId
-          )
-          const specNodes = beginIndex === -1 ? [] : children.slice(index + 1, beginIndex)
-          const specText = toMarkdownString(specNodes).trim()
+          const specText = comment.specText
           const parsed = parseSpecBlock(specText, comment.sectionType, comment.sectionId)
 
           reportSpecErrors(

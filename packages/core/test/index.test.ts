@@ -77,4 +77,27 @@ describe('remarkPromat', () => {
 
     expect(dynamicFlag).toBe(true)
   })
+
+  it('reads the spec DSL from inside the spec comment', async () => {
+    const input = [
+      '<!-- promat:spec:badges status',
+      'static|label=CI|message=passing',
+      '-->',
+      '<!-- promat:begin:badges status -->',
+      'old',
+      '<!-- promat:end:badges status -->',
+    ].join('\n')
+
+    let specText: string | undefined
+    let entryKinds: ReadonlyArray<string> = []
+
+    await processMarkdown(input, ctx => {
+      specText = ctx.spec?.specText
+      entryKinds = ctx.spec?.entries.map(entry => entry.kind) ?? []
+      return ctx.keep()
+    })
+
+    expect(specText).toBe('static|label=CI|message=passing')
+    expect(entryKinds).toEqual(['static'])
+  })
 })
