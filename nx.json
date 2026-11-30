@@ -37,6 +37,9 @@
   "release": {
     "projects": ["*"],
     "projectsRelationship": "independent",
+    "conventionalCommits": {
+      "useCommitScope": false
+    },
     "version": {
       "conventionalCommits": true,
       "git": {
