@@ -1,6 +1,8 @@
 # promat DSL (Markdown)
 
-Promat DSL is a small, line‑based language embedded in GitHub Markdown. You use it to declare what promat should generate in specific README sections (badges, install commands, etc.). Promat reads the DSL and replaces the matching content region.
+Promat DSL is a small, line‑based language embedded in GitHub Markdown. You use it to declare what promat should generate in specific README sections. Promat reads the DSL and replaces the matching content region.
+
+In v0, `promat-action` generates **`badges`** sections only. Other section types are reserved (see §4.2).
 
 ---
 
@@ -14,22 +16,25 @@ Each promat‑managed section has:
 ### 1.1 Spec block
 
 ```md
-<!-- promat:spec:<section-type> <section-id>
+<!-- promat:spec:<section-type> <section-id> [dynamic=true|false]
 <dsl lines...>
 -->
 ```
 
-- `<section-type>`: `badges` | `contributors` | `install` | `license` | `related-projects`
-- `<section-id>`: any identifier you choose (no spaces), used to pair spec and region.
-- Optional flags: `dynamic=true` to mark sections that should be re-checked every run.
-- HTML comments must have whitespace after `<!--` and before `-->`.
-- Trailing empty lines in the spec block are automatically trimmed.
+- The header is the first line of the comment; DSL starts on the next line. DSL on the header line is not read.
+- `<section-type>`: `badges` (generated in v0) | `contributors` | `install` | `license` | `related-projects` (reserved).
+- `<section-id>`: identifier used to pair spec and region. Use `[A-Za-z0-9_-]+`.
+- `dynamic=true|false` (default `false`): informational in v0. Every section is regenerated on every run; the flag is recorded and logged only.
+- All tokens are case‑sensitive. A header with an unknown type or a `dynamic` value other than `true`/`false` is not a promat comment at all.
+- HTML comments must have whitespace after `<!--` and before `-->`. `-->` cannot appear anywhere inside a spec, even quoted.
+- Trailing empty lines in the spec block are trimmed. Leading lines are kept.
+- The spec may appear anywhere in the same file; by convention it sits directly above its region.
 
-Example with dynamic sections:
+Example:
 
 ```md
 <!-- promat:spec:badges status dynamic=true
-badge|id=ci|type=github-actions|owner=promat-org|repo=promat|workflow=ci.yml
+npm-downloads|package=@promat/parser|period=year
 -->
 ```
 
@@ -41,9 +46,17 @@ badge|id=ci|type=github-actions|owner=promat-org|repo=promat|workflow=ci.yml
 <!-- promat:end:<section-type> <section-id> -->
 ```
 
-- Type and id must match the spec block exactly.
-- Everything between `begin` and `end` is owned by promat.
-- HTML comments must have whitespace after `<!--` and before `-->`.
+- Type and id must match the spec block exactly. `begin`/`end` take no flags.
+- Each marker must be a whole line starting at column 0.
+- Everything between `begin` and `end` is owned by promat. Promat changes only these lines; the rest of the file is left byte‑for‑byte intact.
+- Pairing rules: an unterminated `begin`, an `end` before its `begin`, or a spec without a region is ignored. Do not nest regions or reuse a `<type>:<id>` pair in one file.
+- Markers inside fenced code blocks are examples, not live sections.
+
+### 1.3 Ownership and drift
+
+- Edit the spec, not the region.
+- Promat fails a run when a region differs from every output Promat produced or accepted for the same spec text. This needs a manifest from an earlier run; the first run, a cache miss, a changed spec, or a renamed id is not checked.
+- The spec hash covers the spec body exactly (comments and whitespace included), not the header.
 
 ---
 
@@ -57,16 +70,17 @@ Inside a spec block, each non‑empty line is one entry:
 
 Rules:
 
-- `|` separates fields.
+- `|` separates fields. Spaces and tabs around `|` and `=` are allowed.
 - `key=value` pairs come after the entry kind.
 - Every line must have **at least one** `key=value` pair.
+- Kinds and keys are case‑sensitive.
 - Empty lines are ignored.
-- Lines starting with `#` are comments and ignored.
+- Lines whose first non‑blank character is `#` are comments. A `#` later in a line is not a comment.
 
 Example:
 
 ```text
-badge|id=ci|type=github-actions|workflow=ci.yml|label="CI status"
+static|label="CI status"|message=passing
 ```
 
 ---
@@ -75,23 +89,22 @@ badge|id=ci|type=github-actions|workflow=ci.yml|label="CI status"
 
 ### 3.1 Bare values
 
-Use bare values when they contain no spaces and none of these characters: `|` `=` `"`.
+Use bare values when they contain no spaces, `|` or `=`, and do not start with `"`.
 
 Examples:
 
 ```text
-type=github-actions
-workflow=ci.yml
 package=@promat/parser
+period=year
 ```
 
 ### 3.2 Quoted values
 
-Use double quotes if you need spaces or reserved characters:
+Use double quotes for spaces or reserved characters. Quote any value that contains `=`, such as a URL with a query string:
 
 ```text
 label="CI status"
-href="https://example.com/docs"
+href="https://example.com/docs?tab=install"
 ```
 
 Escapes inside quotes:
@@ -99,10 +112,12 @@ Escapes inside quotes:
 - `\"` → `"`
 - `\\` → `\`
 
+Any other backslash inside quotes is a `spec-lex` error. `""` is a valid empty value.
+
 Example:
 
 ```text
-title="Promat \"official\" CLI"
+label="Promat \"official\" CLI"
 ```
 
 ### 3.3 Duplicate keys
@@ -110,12 +125,12 @@ title="Promat \"official\" CLI"
 If a key appears more than once on the same line, the last value wins:
 
 ```text
-badge|id=x|label=old|label=new
+static|label=old|label=new
 ```
 
 ### 3.4 Unknown keys
 
-Unknown keys are allowed. Promat may ignore them but should preserve them for future versions.
+Unknown keys are accepted and ignored. A misspelled key (for example `lable=`) is silently ignored, not reported.
 
 ---
 
@@ -125,185 +140,78 @@ Each section type defines which entry kinds you should use and what keys they ac
 
 ### 4.1 `badges`
 
-Define multiple badges in one section.
+Define multiple badges in one section. Badges render in spec order on one line, separated by a space.
 
 **Entry kinds**
 
-- `config` (optional, max 1)
-- `badge` (one per badge)
+- `config` (optional): defaults for every badge in the section. Only the first `config` line is used.
+- One line per badge, written as `<type>|...` or `badge|type=<type>|...`, where `<type>` is one of `static`, `github-license`, `npm-downloads`, `tech-stack`.
 
-**Common badge keys**
+**Keys for badges and `config`**
 
-- `id` (required): stable badge id.
-- `type` (required): badge type (e.g. `github-actions`, `npm`, `custom`).
-- `label` (optional)
-- `href` (optional)
-- `alt` (optional)
-- `style` (optional)
-- `order` (optional number)
+- `label`, `message`, `href`, `alt`, `logo`
+- `style`: `flat` (default) | `flat-square` | `plastic` | `for-the-badge` | `social`
+- `baseTheme`: `dark` (default) | `light`
+- `baseUrl` (default `https://img.shields.io`)
+- `query.<name>` or `query-<name>`: extra query parameter for the badge URL
+- `id` (optional): only used in error messages
 
-**Type‑specific keys (examples)**
+Badge values override `config` values.
 
-- `type=github-actions`: `owner`, `repo`, `workflow`, optional `branch`
-- `type=npm`: `package`, optional `tag`
-- `type=custom`: `image`, optional `href`
+**Type‑specific keys**
+
+- `static`: `label` (required), `message`.
+- `github-license`: `repository` (`owner/repo` or URL), or `owner` and `repo`.
+- `npm-downloads`: `package` (alias `packageName`), `period` (only `year`).
+- `tech-stack`: `name` (required). `label` defaults to `stack`.
 
 **Example**
 
 ```md
 <!-- promat:spec:badges top
-config|heading="Status"|layout=row
-badge|id=ci|type=github-actions|owner=promat-org|repo=promat|workflow=ci.yml|label=CI
-badge|id=npm|type=npm|package=@promat/parser
+config|style=flat-square
+static|label=Status|message=stable
+github-license|owner=neg4n|repo=promat
+npm-downloads|package=@promat/parser|period=year
 -->
 <!-- promat:begin:badges top -->
 <!-- promat:end:badges top -->
 ```
 
-### 4.2 `contributors`
+### 4.2 Reserved section types
 
-Generate a contributors graph/image.
+`contributors`, `install`, `license` and `related-projects` are parsed but not generated in v0. `promat-action` fails the whole run if a file contains a region of one of these types. The planned keys are listed for reference only.
 
-**Entry kinds**
+#### `contributors`
 
-- `config` (recommended exactly 1)
+- `config`: `owner`, `repo`, `provider` (e.g. `github-graph`, `contrib.rocks`), `width`, `height`, `href`, `title`.
 
-**Keys**
+#### `install`
 
-- `owner` (required)
-- `repo` (required)
-- `provider` (optional, e.g. `github-graph`, `contrib.rocks`)
-- `width`, `height` (optional)
-- `href`, `title` (optional)
+- `config`: `package`, `heading`, `default-scope` (`prod` | `dev` | `global`), `extra-packages`.
+- `manager` (one per tool): `tool` (`npm` | `pnpm` | `yarn` | `bun`), `scope`, `flags`, `label`, `package`, `extra-packages`.
 
-**Example**
+#### `license`
 
-```md
-<!-- promat:spec:contributors contrib
-config|owner=promat-org|repo=promat|provider=github-graph
--->
-<!-- promat:begin:contributors contrib -->
-<!-- promat:end:contributors contrib -->
-```
+- `config`: `owner`, `repo`, `license` (e.g. `MIT`), `variant` (`full` | `summary` | `link-only`), `source-file`, `year`, `holder`, `heading`.
 
-### 4.3 `install`
+#### `related-projects`
 
-Generate install commands for multiple package managers.
-
-**Entry kinds**
-
-- `config` (optional, max 1)
-- `manager` (one per tool you want)
-
-**`config` keys**
-
-- `package` (required): main package name.
-- `heading` (optional)
-- `default-scope` (optional): `prod` | `dev` | `global`
-- `extra-packages` (optional)
-
-**`manager` keys**
-
-- `tool` (required): `npm` | `pnpm` | `yarn` | `bun`
-- `scope` (optional): overrides `default-scope`
-- `flags` (optional)
-- `label` (optional)
-- `package`, `extra-packages` (optional overrides)
-
-**Example**
-
-```md
-<!-- promat:spec:install main
-config|package=@promat/parser|default-scope=dev
-manager|tool=npm|flags="--save-dev"
-manager|tool=pnpm|flags=-D
-manager|tool=yarn|flags="--dev"
-manager|tool=bun|flags=-d
--->
-<!-- promat:begin:install main -->
-<!-- promat:end:install main -->
-```
-
-### 4.4 `license`
-
-Insert consistent license text/snippet.
-
-**Entry kinds**
-
-- `config` (recommended exactly 1)
-
-**Keys**
-
-- `owner` (required)
-- `repo` (required)
-- `license` (optional id like `MIT`)
-- `variant` (optional): `full` | `summary` | `link-only`
-- `source-file`, `year`, `holder`, `heading` (optional)
-
-**Example**
-
-```md
-<!-- promat:spec:license license
-config|owner=promat-org|repo=promat|license=MIT|variant=summary
--->
-<!-- promat:begin:license license -->
-<!-- promat:end:license license -->
-```
-
-### 4.5 `related-projects`
-
-Mix manual related projects with auto‑filled ones.
-
-**Entry kinds**
-
-- `config` (optional, max 1)
-- `item` (one per manual project or auto source)
-
-**`config` keys**
-
-- `title` (optional)
-- `max-auto` (optional number)
-- `order` (optional): `manual-first` | `auto-first` | `mixed`
-- `layout` (optional): `list` | `grid` | `inline`
-
-**`item` keys**
-
-Common:
-
-- `id` (required)
-- `mode` (optional): `manual` (default) | `auto`
-- `title`, `href` (required for manual)
-- `description`, `owner`, `repo`, `tags`, `order` (optional)
-
-Auto source (`mode=auto`) typical keys:
-
-- `owner` (required)
-- `topic` (optional)
-- `limit` (optional number)
-- `sort` (optional): `stars-desc`, `updated-desc`, etc.
-
-**Example**
-
-```md
-<!-- promat:spec:related-projects related
-config|title="Related projects"|max-auto=5|order=manual-first
-item|id=promat-cli|mode=manual|title="promat CLI"|href="https://github.com/promat-org/promat-cli"
-item|id=org-promat|mode=auto|owner=promat-org|topic=promat|limit=5|sort=stars-desc
--->
-<!-- promat:begin:related-projects related -->
-<!-- promat:end:related-projects related -->
-```
+- `config`: `title`, `max-auto`, `order` (`manual-first` | `auto-first` | `mixed`), `layout` (`list` | `grid` | `inline`).
+- `item`: `id`, `mode` (`manual` | `auto`), `title`, `href`, `description`, `owner`, `repo`, `tags`, `order`; auto sources also take `topic`, `limit`, `sort`.
 
 ---
 
-## 5. Practical tips
+## 5. Validation and errors
 
-- Keep ids stable. Promat uses them to update in place.
-- Prefer bare values unless you need spaces or `|`/`=`.
-- Put one `config` line first (if you use it), then list entries.
-- If promat reports `spec-parse` errors, check for:
-  - missing `|key=value`,
-  - missing `=`,
-  - unquoted spaces in values.
+- Hard failures (the run stops): a spec error in a section, a region without a spec, a reserved section type, or a badges section that renders no badges.
+- Soft failures (warning, badge dropped): an unknown badge type, or invalid badge options such as an unsupported `style` or `period`, or a missing required key.
+- `spec-lex` errors: an unterminated quote, an invalid escape, or an unexpected character.
+- `spec-parse` errors: a missing `|key=value`, a missing `=`, or unquoted spaces in a value.
 
-That’s all you need to author promat DSL blocks cleanly and consistently.
+## 6. Practical tips
+
+- Keep section ids stable; promat pairs spec and region by `<type>:<id>`.
+- Prefer bare values unless you need spaces, `|` or `=`.
+- Put the `config` line first (if you use it), then list badges.
+- Give example blocks in documentation a unique id.
