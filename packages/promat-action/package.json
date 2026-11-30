@@ -18,7 +18,6 @@
   "sideEffects": false,
   "files": [
     "dist",
-    "action.yml",
     "README.md"
   ],
   "scripts": {
@@ -29,19 +28,18 @@
     "attw": "attw --pack ."
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.12.0"
   },
   "license": "MIT",
-  "packageManager": "pnpm@10.8.0",
+  "packageManager": "pnpm@10.34.9",
   "dependencies": {
-    "@actions/artifact": "^2.3.2",
-    "@actions/cache": "^4.0.3",
-    "@actions/core": "^1.11.1",
-    "@actions/exec": "^1.1.1",
-    "@actions/glob": "^0.5.0",
-    "@actions/github": "^6.0.0",
-    "@actions/io": "^1.1.3",
-    "@actions/tool-cache": "^2.0.1",
+    "@actions/artifact": "^6.3.1",
+    "@actions/cache": "^6.3.0",
+    "@actions/core": "^3.0.1",
+    "@actions/exec": "^3.0.0",
+    "@actions/glob": "^0.7.0",
+    "@actions/github": "^9.1.1",
+    "@actions/io": "^3.0.2",
     "@igorklepacki/github-badges": "^1.1.0",
     "@promat/core": "workspace:*",
     "@promat/parser": "workspace:*",
@@ -49,5 +47,8 @@
     "remark-parse": "^11.0.0",
     "remark-stringify": "^11.0.0",
     "unified": "^11.0.0"
+  },
+  "devDependencies": {
+    "yaml": "^2.9.1"
   }
 }

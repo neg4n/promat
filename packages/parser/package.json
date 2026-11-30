@@ -27,10 +27,10 @@
     "attw": "attw --pack ."
   },
   "dependencies": {
-    "chevrotain": "^11.0.0"
+    "chevrotain": "^13.2.0"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.12.0"
   },
   "license": "MIT",
   "author": {
@@ -38,5 +38,5 @@
     "name": "neg4n",
     "url": "https://github.com/neg4n"
   },
-  "packageManager": "pnpm@10.8.0"
+  "packageManager": "pnpm@10.34.9"
 }
