@@ -36,6 +36,17 @@ type PromatSectionSpec = Readonly<{
     errors: ParsedSpec['errors'];
 }>;
 
+declare const DEFAULT_LICENSE_FILES: string;
+declare const bumpCopyrightYears: (text: string, year: number) => string;
+
+type RenderEnvironment = Readonly<{
+    repository?: string;
+    year: number;
+}>;
+declare const renderContributorsMarkdown: (spec: PromatSectionSpec, environment: RenderEnvironment) => string;
+declare const formatYearRange: (since: number | undefined, year: number) => string;
+declare const renderLicenseMarkdown: (spec: PromatSectionSpec, environment: RenderEnvironment) => string;
+
 type SectionInfo = Readonly<{
     key: string;
     sectionType: PromatSectionType;
@@ -80,8 +91,13 @@ declare const evaluatePromatFile: (args: {
     generated: string;
     cachedSections: Readonly<Record<string, SectionRecord>> | undefined;
 }) => FileEvaluation;
-declare const generateMarkdown: (input: string, onMessage?: (message: string) => void) => Promise<string>;
+type GenerateOptions = Readonly<{
+    onMessage?: (message: string) => void;
+    year?: number;
+    repository?: string;
+}>;
+declare const generateMarkdown: (input: string, options?: GenerateOptions) => Promise<string>;
 declare const run: () => Promise<void>;
 
-export { buildSectionManifest, evaluatePromatFile, generateMarkdown, hashContent, parsePromatSections, renderBadgesMarkdown, run };
-export type { FileEvaluation, FileManifest, Manifest, SectionInfo, SectionManifest, SectionRecord };
+export { DEFAULT_LICENSE_FILES, buildSectionManifest, bumpCopyrightYears, evaluatePromatFile, formatYearRange, generateMarkdown, hashContent, parsePromatSections, renderBadgesMarkdown, renderContributorsMarkdown, renderLicenseMarkdown, run };
+export type { FileEvaluation, FileManifest, GenerateOptions, Manifest, RenderEnvironment, SectionInfo, SectionManifest, SectionRecord };

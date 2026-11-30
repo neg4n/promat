@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { type PromatSectionType, parseSpecBlock } from '@promat/parser'
 import {
   buildSectionManifest,
+  bumpCopyrightYears,
   evaluatePromatFile,
   generateMarkdown,
   hashContent,
@@ -258,10 +259,30 @@ describe('generateMarkdown', () => {
     )?.[0]
     const warnings: string[] = []
 
-    const output = await generateMarkdown(example ?? '', message => warnings.push(message))
+    const output = await generateMarkdown(example ?? '', {
+      onMessage: message => warnings.push(message),
+    })
 
     expect(warnings).toEqual([])
     expect(output.match(/img\.shields\.io/g)).toHaveLength(3)
+  })
+
+  it('renders the SPEC.md contributors and license examples', async () => {
+    const spec = readFileSync(new URL('../../parser/SPEC.md', import.meta.url), 'utf8')
+    const example = (type: string, id: string) =>
+      new RegExp(`<!-- promat:spec:${type} ${id}[\\s\\S]*?<!-- promat:end:${type} ${id} -->`).exec(
+        spec
+      )?.[0] ?? ''
+
+    const contributors = await generateMarkdown(example('contributors', 'people'), {
+      repository: 'neg4n/promat',
+    })
+    const license = await generateMarkdown(example('license', 'legal'), { year: 2026 })
+
+    expect(contributors).toContain('https://contrib.rocks/image?repo=neg4n%2Fpromat')
+    expect(license).toContain(
+      'Released under the [MIT](LICENSE) license. Copyright © 2025–2026 Igor Klepacki (Enfour Digital, neg4n).'
+    )
   })
 
   it('leaves the repository README unchanged when it is up to date', async () => {
@@ -270,16 +291,140 @@ describe('generateMarkdown', () => {
     expect(await generateMarkdown(readme)).toBe(readme)
   })
 
-  it('fails for unsupported section types', async () => {
+  it('fails for reserved section types', async () => {
     const input = [
-      '<!-- promat:spec:license legal',
-      'config|owner=neg4n|repo=promat',
+      '<!-- promat:spec:install setup',
+      'config|package=promat',
       '-->',
-      '<!-- promat:begin:license legal -->',
+      '<!-- promat:begin:install setup -->',
       'old content',
-      '<!-- promat:end:license legal -->',
+      '<!-- promat:end:install setup -->',
     ].join('\n')
 
-    await expect(generateMarkdown(input)).rejects.toThrow('Supported types: badges')
+    await expect(generateMarkdown(input)).rejects.toThrow(
+      'Supported types: badges, contributors, license'
+    )
+  })
+})
+
+const section = (type: string, spec: string) =>
+  [
+    `<!-- promat:spec:${type} main`,
+    spec,
+    '-->',
+    `<!-- promat:begin:${type} main -->`,
+    'stale',
+    `<!-- promat:end:${type} main -->`,
+  ].join('\n')
+
+const regionOf = (markdown: string) =>
+  /-->\n<!-- promat:begin:\S+ main -->\n([\s\S]*)\n<!-- promat:end/.exec(markdown)?.[1]?.trim()
+
+describe('contributors sections', () => {
+  it('inlines a contrib.rocks image for the current repository', async () => {
+    const output = await generateMarkdown(section('contributors', 'config|max=24'), {
+      repository: 'neg4n/promat',
+    })
+
+    expect(regionOf(output)).toBe(
+      '[![Contributors to neg4n/promat](https://contrib.rocks/image?repo=neg4n%2Fpromat\\&max=24)](https://github.com/neg4n/promat/graphs/contributors)'
+    )
+  })
+
+  it('prefers the repository named in the spec', async () => {
+    const output = await generateMarkdown(
+      section('contributors', 'config|owner=acme|repo=widgets|columns=8|anon=true'),
+      { repository: 'neg4n/promat' }
+    )
+
+    expect(regionOf(output)).toContain('repo=acme%2Fwidgets\\&columns=8\\&anon=1')
+  })
+
+  it('fails without a repository or with an invalid limit', async () => {
+    await expect(generateMarkdown(section('contributors', 'config|max=24'))).rejects.toThrow(
+      'needs `repository=owner/repo`'
+    )
+    await expect(
+      generateMarkdown(section('contributors', 'config|max=lots'), { repository: 'a/b' })
+    ).rejects.toThrow('invalid `max`')
+  })
+})
+
+describe('license sections', () => {
+  const spec = 'config|license=MIT|holder="Igor Klepacki (Enfour Digital, neg4n)"|since=2025'
+
+  it('ends the copyright range at the current year', async () => {
+    const output = await generateMarkdown(section('license', spec), { year: 2026 })
+
+    expect(regionOf(output)).toBe(
+      'Released under the [MIT](LICENSE) license. Copyright © 2025–2026 Igor Klepacki (Enfour Digital, neg4n).'
+    )
+  })
+
+  it('uses a single year when the work started this year', async () => {
+    const output = await generateMarkdown(section('license', spec), { year: 2025 })
+
+    expect(regionOf(output)).toContain('Copyright © 2025 Igor Klepacki')
+  })
+
+  it('accepts last year output as Promat-owned after the year changes', async () => {
+    const lastYear = await generateMarkdown(section('license', spec), { year: 2025 })
+    const thisYear = await generateMarkdown(lastYear, { year: 2026 })
+    const lastRecord = evaluatePromatFile({
+      original: lastYear,
+      generated: lastYear,
+      cachedSections: undefined,
+    }).record
+
+    const evaluation = evaluatePromatFile({
+      original: lastYear,
+      generated: thisYear,
+      cachedSections: lastRecord,
+    })
+
+    expect(evaluation.driftMessage).toBeUndefined()
+    expect(evaluation.hasChanges).toBe(true)
+  })
+
+  it('fails without a license or holder', async () => {
+    await expect(generateMarkdown(section('license', 'config|holder=Me'))).rejects.toThrow(
+      'needs `license`'
+    )
+    await expect(generateMarkdown(section('license', 'config|license=MIT'))).rejects.toThrow(
+      'needs `holder`'
+    )
+  })
+})
+
+describe('bumpCopyrightYears', () => {
+  it('extends a single year or a range to the current year', () => {
+    expect(bumpCopyrightYears('Copyright (c) Igor Klepacki (neg4n) 2025', 2026)).toBe(
+      'Copyright (c) Igor Klepacki (neg4n) 2025-2026'
+    )
+    expect(bumpCopyrightYears('Copyright (c) 2019, 2021-2024 Acme', 2026)).toBe(
+      'Copyright (c) 2019, 2021-2026 Acme'
+    )
+    expect(bumpCopyrightYears('Copyright © 2023–2025 Acme', 2026)).toBe(
+      'Copyright © 2023–2026 Acme'
+    )
+  })
+
+  it('leaves current, yearless and license-text notices alone', () => {
+    const text = [
+      'MIT License',
+      '',
+      'Copyright (c) 2026 Acme',
+      'Copyright (c) Acme',
+      'Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>',
+      'The above copyright notice from 2020 shall be included',
+    ].join('\r\n')
+
+    expect(bumpCopyrightYears(text, 2026)).toBe(text)
+  })
+
+  it('keeps CRLF line endings', () => {
+    expect(bumpCopyrightYears('MIT\r\nCopyright 2024 Acme\r\n', 2026)).toBe(
+      'MIT\r\nCopyright 2024-2026 Acme\r\n'
+    )
   })
 })

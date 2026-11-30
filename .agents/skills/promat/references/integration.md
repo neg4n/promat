@@ -18,7 +18,7 @@ Use this reference when adding Promat to another repository or reviewing Promat 
 ## Ready Workflow
 
 ```yaml
-name: Refresh README badges
+name: Refresh README
 
 on:
   push:
@@ -52,4 +52,5 @@ jobs:
 - Workflow is not triggered by untrusted pull request code with write permissions.
 - README has matching `promat:spec`, `promat:begin`, and `promat:end` markers.
 - Section IDs are stable and descriptive.
-- Generated badge output is not hand-edited.
+- Generated section output is not hand-edited.
+- License files keep a `Copyright <year> <holder>` line; Promat extends the year without any markers there.

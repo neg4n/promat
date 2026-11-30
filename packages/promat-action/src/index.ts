@@ -30,6 +30,17 @@ import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import remarkStringify from 'remark-stringify'
 import { unified } from 'unified'
+import { bumpCopyrightYears, DEFAULT_LICENSE_FILES } from './license-files'
+import {
+  type RenderEnvironment,
+  renderContributorsMarkdown,
+  renderLicenseMarkdown,
+  SectionRenderError,
+} from './sections'
+
+export { bumpCopyrightYears, DEFAULT_LICENSE_FILES } from './license-files'
+export type { RenderEnvironment } from './sections'
+export { formatYearRange, renderContributorsMarkdown, renderLicenseMarkdown } from './sections'
 
 export type SectionInfo = Readonly<{
   key: string
@@ -76,6 +87,7 @@ export type FileEvaluation = Readonly<{
 const MANIFEST_VERSION = 2
 const MAX_RECORDED_HASHES = 20
 const DEFAULT_README = 'README.md'
+const DEFAULT_COMMIT_MESSAGE = 'chore: refresh promat-managed content [skip ci]'
 
 type SpecEntry = PromatSectionSpec['entries'][number]
 type BadgeVariant = Extract<keyof typeof availableVariantsMap, string>
@@ -491,7 +503,50 @@ export const evaluatePromatFile = (args: {
   }
 }
 
-const renderSection = (context: PromatSectionContext, reportMessage: (message: string) => void) => {
+const SUPPORTED_SECTION_TYPES = ['badges', 'contributors', 'license'] as const
+
+const renderSectionBody = (
+  spec: PromatSectionSpec,
+  environment: RenderEnvironment,
+  reportMessage: (message: string) => void
+): string => {
+  switch (spec.sectionType) {
+    case 'badges': {
+      const markdown = renderBadgesMarkdown(spec, reportMessage)
+      if (!markdown) {
+        throw promatError(`badges section "${spec.sectionId}" produced no output.`)
+      }
+      return markdown
+    }
+    case 'contributors':
+    case 'license':
+      try {
+        return spec.sectionType === 'contributors'
+          ? renderContributorsMarkdown(spec, environment)
+          : renderLicenseMarkdown(spec, environment)
+      } catch (error) {
+        if (error instanceof SectionRenderError) {
+          throw promatError(`${spec.sectionType} section "${spec.sectionId}" ${error.message}`)
+        }
+        throw error
+      }
+    case 'install':
+    case 'related-projects':
+      throw promatError(
+        `section type "${spec.sectionType}" is not supported yet. Supported types: ${SUPPORTED_SECTION_TYPES.join(', ')}.`
+      )
+    default: {
+      const _exhaustive: never = spec.sectionType
+      return _exhaustive
+    }
+  }
+}
+
+const renderSection = (
+  context: PromatSectionContext,
+  environment: RenderEnvironment,
+  reportMessage: (message: string) => void
+) => {
   const spec = context.spec
 
   if (!spec) {
@@ -506,30 +561,31 @@ const renderSection = (context: PromatSectionContext, reportMessage: (message: s
     )
   }
 
-  if (context.sectionType !== 'badges') {
-    throw promatError(
-      `section type "${context.sectionType}" is not supported in promat-action v0. Supported types: badges.`
-    )
-  }
-
-  const markdown = renderBadgesMarkdown(spec, reportMessage)
-  if (!markdown) {
-    throw promatError(`badges section "${context.sectionId}" produced no output.`)
-  }
-
-  return context.replace(markdown)
+  return context.replace(renderSectionBody(spec, environment, reportMessage))
 }
+
+export type GenerateOptions = Readonly<{
+  onMessage?: (message: string) => void
+  /** Defaults to the current UTC year. */
+  year?: number
+  repository?: string
+}>
 
 export const generateMarkdown = async (
   input: string,
-  onMessage?: (message: string) => void
+  options: GenerateOptions = {}
 ): Promise<string> => {
+  const { onMessage } = options
+  const environment: RenderEnvironment = {
+    year: options.year ?? new Date().getUTCFullYear(),
+    ...(options.repository ? { repository: options.repository } : {}),
+  }
   const file = await unified()
     .use(remarkParse)
     .use(remarkGfm)
     .use(remarkPromat, {
       onSection: async (context: PromatSectionContext) =>
-        renderSection(context, message => onMessage?.(message)),
+        renderSection(context, environment, message => onMessage?.(message)),
       onError: (error: PromatError) => {
         onMessage?.(error.message)
       },
@@ -594,7 +650,7 @@ const buildCacheKey = (
   return parts.join('-')
 }
 
-const resolveReadmePaths = async (pattern: string): Promise<ReadonlyArray<string>> => {
+const resolvePaths = async (pattern: string): Promise<ReadonlyArray<string>> => {
   const globber = await glob.create(pattern, {
     followSymbolicLinks: false,
   })
@@ -628,13 +684,15 @@ export const run = async (): Promise<void> => {
   const readmeInput = core.getInput('readme') || DEFAULT_README
   const token = core.getInput('token') || process.env['GITHUB_TOKEN']
   const baseInput = core.getInput('base')
-  const commitMessage =
-    core.getInput('commit-message') || 'chore: refresh promat-managed badges [skip ci]'
-  const prTitle = core.getInput('pr-title') || 'chore: refresh promat-managed badges [skip ci]'
+  const commitMessage = core.getInput('commit-message') || DEFAULT_COMMIT_MESSAGE
+  const prTitle = core.getInput('pr-title') || DEFAULT_COMMIT_MESSAGE
   const prBody =
     core.getInput('pr-body') ||
-    'Automated Promat update for badge-managed README sections. Resolve any drift by editing the promat spec instead of the generated block.'
+    'Automated Promat update for managed README sections and license years. Resolve any drift by editing the promat spec instead of the generated block.'
   const cacheSuffix = core.getInput('cache-key-suffix')
+  const licenseFilesInput = core.getInput('license-files') || DEFAULT_LICENSE_FILES
+  const bumpLicenseYears = core.getInput('bump-license-years') !== 'false'
+  const year = new Date().getUTCFullYear()
 
   if (!token) {
     throw promatError('missing GitHub token. Provide the token input or GITHUB_TOKEN.')
@@ -652,7 +710,7 @@ export const run = async (): Promise<void> => {
     }
   }
 
-  const readmePaths = await resolveReadmePaths(readmeInput)
+  const readmePaths = await resolvePaths(readmeInput)
   if (readmePaths.length === 0) {
     throw promatError(`no README files found for pattern: ${readmeInput}`)
   }
@@ -686,8 +744,10 @@ export const run = async (): Promise<void> => {
   for (const filePath of readmePaths) {
     const relativePath = path.relative(workspaceRoot, filePath)
     const original = await fs.readFile(filePath, 'utf8')
-    const generated = await generateMarkdown(original, message => {
-      core.warning(`${relativePath}: ${message}`)
+    const generated = await generateMarkdown(original, {
+      onMessage: message => core.warning(`${relativePath}: ${message}`),
+      repository: repoSlug,
+      year,
     })
 
     const evaluation = evaluatePromatFile({
@@ -714,6 +774,23 @@ export const run = async (): Promise<void> => {
     const artifactPath = path.join(artifactDir, relativePath)
     await io.mkdirP(path.dirname(artifactPath))
     await fs.writeFile(artifactPath, generated, 'utf8')
+  }
+
+  if (bumpLicenseYears) {
+    const readmeSet = new Set(readmePaths)
+    for (const filePath of await resolvePaths(licenseFilesInput)) {
+      if (readmeSet.has(filePath)) {
+        continue
+      }
+      const original = await fs.readFile(filePath, 'utf8')
+      const bumped = bumpCopyrightYears(original, year)
+      if (bumped !== original) {
+        const relativePath = path.relative(workspaceRoot, filePath)
+        core.info(`Extending copyright years to ${year} in ${relativePath}.`)
+        hasDiff = true
+        updatedFiles.push({ filePath, relativePath, content: bumped })
+      }
+    }
   }
 
   const manifest: Manifest = {
