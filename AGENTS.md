@@ -14,5 +14,5 @@ python3 /Users/igorklepacki/.codex/skills/.system/skill-creator/scripts/quick_va
 ```
 
 - Run parser tests after parser or spec changes.
-- Keep `packages/promat-action/dist` tracked for action releases.
+- Keep `packages/promat-action/dist/index.cjs` tracked (`git add -f`); it is the only build output the action ships.
 - Keep public README content concise; move agent procedure into `.agents/skills/promat` and maintainer detail into `CONTRIBUTING.md` or `RELEASES.md`.

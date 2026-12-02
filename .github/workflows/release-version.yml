@@ -1,16 +1,19 @@
 name: Release Action
 
+# On every push to main: if the conventional commits since the last tag call for a new
+# promat-action version, commit the bumped version, changelog and bundle, tag that commit,
+# and publish a GitHub release whose notes are the new changelog section.
+
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-action-main
+  group: release-action
   cancel-in-progress: false
 
 jobs:
@@ -34,274 +37,49 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Verify workspace quality
+      - name: Lint, typecheck, test, and build
         run: pnpm release:check
 
-      - name: Detect release boundary
-        id: release_boundary
+      - name: Release
         run: |
           set -euo pipefail
+          read_version() { node -p "require('./packages/promat-action/package.json').version"; }
+          nx_release=(--projects=promat-action --git-commit=false --git-tag=false --stage-changes=false)
 
-          if git ls-remote --exit-code --tags origin 'refs/tags/v*' >/dev/null 2>&1; then
-            echo "first_release=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "first_release=true" >> "$GITHUB_OUTPUT"
+          before=$(read_version)
+          pnpm exec nx release version "${nx_release[@]}"
+          version=$(read_version)
+          if [[ "$version" == "$before" ]]; then
+            echo "No releasable promat-action changes."
+            exit 0
           fi
 
-      - name: Resolve promat-action version
-        id: versioning
-        env:
-          FIRST_RELEASE: ${{ steps.release_boundary.outputs.first_release }}
-        run: |
-          set -euo pipefail
-
-          current_version=$(node -p "require('./packages/promat-action/package.json').version")
-          version_args=(
-            release
-            version
-            --projects=promat-action
-            --git-tag=false
-            --git-commit=false
-            --stage-changes=false
-          )
-
-          if [[ "$FIRST_RELEASE" == "true" ]]; then
-            version_args+=(--first-release)
-          fi
-
-          pnpm exec nx "${version_args[@]}"
-
-          next_version=$(node -p "require('./packages/promat-action/package.json').version")
-
-          echo "current_version=${current_version}" >> "$GITHUB_OUTPUT"
-          echo "next_version=${next_version}" >> "$GITHUB_OUTPUT"
-
-          if [[ "$current_version" == "$next_version" ]]; then
-            git restore --staged --worktree packages/promat-action/package.json pnpm-lock.yaml
-            echo "release_needed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "release_needed=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Stop when no release is needed
-        if: ${{ steps.versioning.outputs.release_needed != 'true' }}
-        run: echo "No releasable promat-action changes detected."
-
-      - name: Generate promat-action changelog
-        if: ${{ steps.versioning.outputs.release_needed == 'true' }}
-        env:
-          FIRST_RELEASE: ${{ steps.release_boundary.outputs.first_release }}
-          NEXT_VERSION: ${{ steps.versioning.outputs.next_version }}
-        run: |
-          set -euo pipefail
-
-          changelog_args=(
-            release
-            changelog
-            "$NEXT_VERSION"
-            --projects=promat-action
-            --git-tag=false
-            --git-commit=false
-            --stage-changes=false
-          )
-
-          if [[ "$FIRST_RELEASE" == "true" ]]; then
-            changelog_args+=(--first-release)
-          fi
-
-          pnpm exec nx "${changelog_args[@]}"
-
-      - name: Build action bundle
-        if: ${{ steps.versioning.outputs.release_needed == 'true' }}
-        run: pnpm release:bundle
-
-      - name: Validate release tag availability
-        if: ${{ steps.versioning.outputs.release_needed == 'true' }}
-        env:
-          VERSION_TAG: v${{ steps.versioning.outputs.next_version }}
-        run: |
-          set -euo pipefail
-
-          if git ls-remote --exit-code --tags origin "refs/tags/${VERSION_TAG}" >/dev/null 2>&1; then
-            echo "::error::Ref refs/tags/${VERSION_TAG} already exists on origin. Immutable release tags must not be reused."
-            exit 1
-          fi
-
-          if gh release view "$VERSION_TAG" >/dev/null 2>&1; then
-            echo "::error::GitHub release ${VERSION_TAG} already exists. Clean the partial release state before retrying."
-            exit 1
-          fi
-
-      - name: Commit release state and push tag
-        if: ${{ steps.versioning.outputs.release_needed == 'true' }}
-        id: release_commit
-        env:
-          VERSION_TAG: v${{ steps.versioning.outputs.next_version }}
-        run: |
-          set -euo pipefail
+          tag="v${version}"
+          pnpm exec nx release changelog "$version" "${nx_release[@]}"
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add packages/promat-action/package.json packages/promat-action/CHANGELOG.md pnpm-lock.yaml
+          git add -f packages/promat-action/dist/index.cjs
+          git commit -m "chore(release): ${tag} [skip ci]"
+          sha=$(git rev-parse HEAD)
+          git tag -a "$tag" -m "promat-action ${tag}"
+          git push --atomic origin HEAD:main "refs/tags/${tag}"
 
-          git add packages/promat-action/package.json pnpm-lock.yaml
-          git add -f packages/promat-action/dist
-          if [[ -f packages/promat-action/CHANGELOG.md ]]; then
-            git add packages/promat-action/CHANGELOG.md
-          fi
+          # Release notes: this version's changelog section plus the pin to use.
+          notes="$RUNNER_TEMP/notes.md"
+          awk -v heading="## ${version} " '
+            index($0, heading) == 1 { capture = 1; print; next }
+            capture && index($0, "## ") == 1 { exit }
+            capture { print }
+          ' packages/promat-action/CHANGELOG.md > "$notes"
+          printf '\n---\n\nPin this release by commit: `neg4n/promat@%s`\n' "$sha" >> "$notes"
 
-          git commit -m "chore(release): ${VERSION_TAG} [skip ci]"
-          release_sha=$(git rev-parse HEAD)
-
-          git tag -a "$VERSION_TAG" -m "promat-action ${VERSION_TAG}"
-          git push origin HEAD:main
-          git push origin "refs/tags/${VERSION_TAG}"
-
-          echo "release_sha=${release_sha}" >> "$GITHUB_OUTPUT"
-
-      - name: Package verifiable release assets
-        if: ${{ steps.versioning.outputs.release_needed == 'true' }}
-        id: release_assets
-        env:
-          VERSION_TAG: v${{ steps.versioning.outputs.next_version }}
-          RELEASE_SHA: ${{ steps.release_commit.outputs.release_sha }}
-        run: |
-          set -euo pipefail
-
-          asset_root="$RUNNER_TEMP/promat-action-release"
-          archive_name="promat-action-${VERSION_TAG}.tgz"
-          archive_path="$RUNNER_TEMP/${archive_name}"
-          checksum_path="$RUNNER_TEMP/SHA256SUMS.txt"
-          metadata_path="$RUNNER_TEMP/RELEASE-METADATA.txt"
-
-          # Mirror the repository layout so the extracted archive is a runnable action.
-          package_root="$asset_root/packages/promat-action"
-          mkdir -p "$package_root"
-          cp LICENSE "$asset_root/LICENSE"
-          cp action.yml "$asset_root/action.yml"
-          cp packages/promat-action/README.md "$package_root/README.md"
-          cp packages/promat-action/package.json "$package_root/package.json"
-          if [[ -f packages/promat-action/CHANGELOG.md ]]; then
-            cp packages/promat-action/CHANGELOG.md "$package_root/CHANGELOG.md"
-          fi
-          cp -R packages/promat-action/dist "$package_root/dist"
-
-          tar -C "$asset_root" -czf "$archive_path" .
-          sha256sum "$archive_path" > "$checksum_path"
-
-          cat > "$metadata_path" <<EOF
-          project=promat-action
-          package=packages/promat-action
-          version_tag=${VERSION_TAG}
-          release_commit_sha=${RELEASE_SHA}
-          recommended_pin=${RELEASE_SHA}
-          immutable_release_expected=true
-          checksum_file=SHA256SUMS.txt
-          release_archive=${archive_name}
-          EOF
-
-          echo "archive_path=$archive_path" >> "$GITHUB_OUTPUT"
-          echo "archive_name=$archive_name" >> "$GITHUB_OUTPUT"
-          echo "checksum_path=$checksum_path" >> "$GITHUB_OUTPUT"
-          echo "metadata_path=$metadata_path" >> "$GITHUB_OUTPUT"
-
-      - name: Prepare release notes
-        if: ${{ steps.versioning.outputs.release_needed == 'true' }}
-        id: release_notes
-        env:
-          VERSION_TAG: v${{ steps.versioning.outputs.next_version }}
-          RELEASE_SHA: ${{ steps.release_commit.outputs.release_sha }}
-        run: |
-          set -euo pipefail
-
-          notes_path="$RUNNER_TEMP/RELEASE-NOTES.md"
-          heading="## ${VERSION_TAG#v} "
-
-          if [[ -f packages/promat-action/CHANGELOG.md ]]; then
-            awk -v heading="$heading" '
-              index($0, heading) == 1 {capture=1}
-              capture {
-                if (seen && index($0, "## ") == 1) {
-                  exit
-                }
-                print
-                seen=1
-              }
-            ' packages/promat-action/CHANGELOG.md > "$notes_path"
-          fi
-
-          if [[ ! -s "$notes_path" ]]; then
-            {
-              echo "## ${VERSION_TAG}"
-              echo
-              echo "Promat action release."
-            } > "$notes_path"
-          fi
-
-          {
-            echo
-            echo "---"
-            echo
-            echo "- Project changelog: \`packages/promat-action/CHANGELOG.md\`"
-            echo "- Immutable tag: \`${VERSION_TAG}\`"
-            echo "- Release commit SHA: \`${RELEASE_SHA}\`"
-            echo "- Recommended action pin: \`${RELEASE_SHA}\`"
-          } >> "$notes_path"
-
-          echo "notes_path=$notes_path" >> "$GITHUB_OUTPUT"
-
-      - name: Create draft immutable release
-        if: ${{ steps.versioning.outputs.release_needed == 'true' }}
-        id: draft_release
-        env:
-          VERSION_TAG: v${{ steps.versioning.outputs.next_version }}
-          RELEASE_SHA: ${{ steps.release_commit.outputs.release_sha }}
-          ARCHIVE_PATH: ${{ steps.release_assets.outputs.archive_path }}
-          CHECKSUM_PATH: ${{ steps.release_assets.outputs.checksum_path }}
-          METADATA_PATH: ${{ steps.release_assets.outputs.metadata_path }}
-          NOTES_PATH: ${{ steps.release_notes.outputs.notes_path }}
-        run: |
-          set -euo pipefail
-
-          gh release create "$VERSION_TAG" \
-            "$ARCHIVE_PATH" \
-            "$CHECKSUM_PATH" \
-            "$METADATA_PATH" \
-            --draft \
-            --verify-tag \
-            --target "$RELEASE_SHA" \
-            --title "promat-action ${VERSION_TAG}" \
-            --notes-file "$NOTES_PATH"
-
-          release_id=$(gh release view "$VERSION_TAG" --json databaseId --jq '.databaseId')
-          echo "release_id=$release_id" >> "$GITHUB_OUTPUT"
-
-      - name: Publish immutable release
-        if: ${{ steps.versioning.outputs.release_needed == 'true' }}
-        env:
-          RELEASE_ID: ${{ steps.draft_release.outputs.release_id }}
-        run: |
-          set -euo pipefail
-
-          gh api "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" \
-            --method PATCH \
-            -f draft=false >/dev/null
-
-      - name: Show release pointers
-        if: ${{ steps.versioning.outputs.release_needed == 'true' }}
-        env:
-          VERSION_TAG: v${{ steps.versioning.outputs.next_version }}
-          RELEASE_SHA: ${{ steps.release_commit.outputs.release_sha }}
-        run: |
-          set -euo pipefail
-
-          release_url=$(gh release view "$VERSION_TAG" --json url --jq '.url')
-          echo "Immutable release tag: ${VERSION_TAG}"
-          echo "Release URL: ${release_url}"
-          echo "Release commit SHA: ${RELEASE_SHA}"
-          echo "Recommended action pin: ${RELEASE_SHA}"
+          gh release create "$tag" --verify-tag --title "promat-action ${tag}" --notes-file "$notes"
+          echo "Released ${tag} at ${sha}"
