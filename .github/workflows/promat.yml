@@ -65,6 +65,10 @@ permissions: {}
 jobs:
   promat:
     runs-on: ubuntu-latest
+    # One Promat run per repository and README set at a time; a newer trigger waits for the current run.
+    concurrency:
+      group: promat-${{ github.repository }}-${{ inputs.readme }}
+      cancel-in-progress: false
     permissions:
       contents: write
       pull-requests: write

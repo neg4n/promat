@@ -81,7 +81,9 @@ License files need no Promat comments. On each run Promat extends the last year 
 
 - Specs are the source of truth; generated regions are owned output.
 - Every run regenerates every region. When the output differs from the file, Promat opens a PR that changes only the managed regions.
-- If a region matches neither the current output nor any output Promat recorded for the same spec, Promat fails: someone edited generated content directly. This check needs the cached manifest from an earlier run.
+- If a region matches neither the current output nor any output Promat recorded for that section (under any earlier spec), Promat fails: someone edited generated content directly. This check needs the cached manifest from an earlier run.
+- Each run branches from the newest base before reading files, so an update PR changes only managed regions, even when something was pushed while the run was in flight.
+- The reusable workflow runs one Promat job per repository and `readme` input at a time. When you call the action directly, overlapping runs are still safe: each run merges the newest saved manifest into its own before saving.
 
 Edit the spec, not the owned output.
 

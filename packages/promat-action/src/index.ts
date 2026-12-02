@@ -57,9 +57,11 @@ export type SectionManifest = Readonly<{
   contentHash: string
 }>
 
-/** What a past run accepted for a section: the spec it saw and every content hash it produced or found for that spec. */
+/**
+ * Every content hash Promat produced or accepted for a section, newest first, under any spec.
+ * Kept across spec edits so that a Promat PR for an older spec can still be merged later.
+ */
 export type SectionRecord = Readonly<{
-  specHash: string
   contentHashes: ReadonlyArray<string>
 }>
 
@@ -84,7 +86,7 @@ export type FileEvaluation = Readonly<{
   record: Readonly<Record<string, SectionRecord>>
 }>
 
-const MANIFEST_VERSION = 2
+const MANIFEST_VERSION = 3
 const MAX_RECORDED_HASHES = 20
 const DEFAULT_README = 'README.md'
 const DEFAULT_COMMIT_MESSAGE = 'chore: refresh promat-managed content [skip ci]'
@@ -425,7 +427,7 @@ const findManagedDrift = (
 ): string | undefined => {
   for (const [key, current] of Object.entries(currentManifest)) {
     const previous = cachedSections[key]
-    if (!previous || previous.specHash !== current.specHash) {
+    if (!previous) {
       continue
     }
 
@@ -451,19 +453,40 @@ const recordSections = (
   for (const [key, generated] of Object.entries(generatedManifest)) {
     const current = currentManifest[key]
     const previous = cachedSections[key]
+    // With a record, the current content passed the drift check, so it is already in it or generated.
+    // Without one (first run, cache miss, renamed id) the current content is accepted as found.
     const hashes = [
       generated.contentHash,
-      ...(current?.specHash === generated.specHash ? [current.contentHash] : []),
-      ...(previous?.specHash === generated.specHash ? previous.contentHashes : []),
+      ...(previous ? previous.contentHashes : current ? [current.contentHash] : []),
     ]
 
-    record[key] = {
-      specHash: generated.specHash,
-      contentHashes: [...new Set(hashes)].slice(0, MAX_RECORDED_HASHES),
-    }
+    record[key] = { contentHashes: [...new Set(hashes)].slice(0, MAX_RECORDED_HASHES) }
   }
 
   return record
+}
+
+/**
+ * Folds a manifest saved by another run since this one restored its own into this run's manifest,
+ * so overlapping runs never drop each other's recorded outputs.
+ */
+export const mergeManifestFiles = (
+  ours: Readonly<Record<string, FileManifest>>,
+  theirs: Readonly<Record<string, FileManifest>>
+): Readonly<Record<string, FileManifest>> => {
+  const merged: Record<string, FileManifest> = { ...theirs, ...ours }
+
+  for (const [file, ourFile] of Object.entries(ours)) {
+    const theirSections = theirs[file]?.sections ?? {}
+    const sections: Record<string, SectionRecord> = { ...ourFile.sections }
+    for (const [key, ourRecord] of Object.entries(ourFile.sections)) {
+      const hashes = [...ourRecord.contentHashes, ...(theirSections[key]?.contentHashes ?? [])]
+      sections[key] = { contentHashes: [...new Set(hashes)].slice(0, MAX_RECORDED_HASHES) }
+    }
+    merged[file] = { sections }
+  }
+
+  return merged
 }
 
 const hasDynamicDiff = (
@@ -710,12 +733,18 @@ export const run = async (): Promise<void> => {
     }
   }
 
+  // Read, render and commit against one commit: the newest base. A PR built from an older checkout
+  // would write whole files over a newer base and revert anything pushed in between.
+  const workspaceRoot = process.env['GITHUB_WORKSPACE'] ?? process.cwd()
+  const branchName = `promat-action/update-${Date.now()}`
+  await execGit(['fetch', 'origin', baseBranch], workspaceRoot)
+  await execGit(['checkout', '-B', branchName, `origin/${baseBranch}`], workspaceRoot)
+
   const readmePaths = await resolvePaths(readmeInput)
   if (readmePaths.length === 0) {
     throw promatError(`no README files found for pattern: ${readmeInput}`)
   }
 
-  const workspaceRoot = process.env['GITHUB_WORKSPACE'] ?? process.cwd()
   const cacheDir = path.join(workspaceRoot, '.promat', 'action-cache')
   const artifactDir = path.join(workspaceRoot, '.promat', 'action-artifacts')
 
@@ -793,10 +822,13 @@ export const run = async (): Promise<void> => {
     }
   }
 
+  // Another run may have saved since this one restored; restore the newest again and keep its records too.
+  await cache.restoreCache([cacheFile], cacheKey, [cacheKeyPrefix])
+  const newestManifest = await readManifest(cacheFile)
   const manifest: Manifest = {
     version: MANIFEST_VERSION,
     generatedAt: new Date().toISOString(),
-    files: persistedFiles,
+    files: mergeManifestFiles(persistedFiles, newestManifest?.files ?? {}),
   }
 
   await fs.writeFile(cacheFile, JSON.stringify(manifest, null, 2))
@@ -820,7 +852,6 @@ export const run = async (): Promise<void> => {
     return
   }
 
-  const branchName = `promat-action/update-${Date.now()}`
   const authorEnv = {
     ...buildEnv(process.env),
     GIT_AUTHOR_NAME: 'github-actions[bot]',
@@ -828,9 +859,6 @@ export const run = async (): Promise<void> => {
     GIT_COMMITTER_NAME: 'github-actions[bot]',
     GIT_COMMITTER_EMAIL: 'github-actions[bot]@users.noreply.github.com',
   }
-
-  await execGit(['fetch', 'origin', baseBranch], workspaceRoot)
-  await execGit(['checkout', '-B', branchName, `origin/${baseBranch}`], workspaceRoot)
 
   for (const file of updatedFiles) {
     await fs.writeFile(file.filePath, file.content, 'utf8')
