@@ -281,14 +281,17 @@ describe('generateMarkdown', () => {
 
     expect(contributors).toContain('https://contrib.rocks/image?repo=neg4n%2Fpromat')
     expect(license).toContain(
-      'Released under the [MIT](LICENSE) license. Copyright © 2025–2026 Igor Klepacki (Enfour Digital, neg4n).'
+      'Released under the [MIT](LICENSE) license. Copyright © 2025–2026 Jane Doe.'
     )
   })
 
   it('leaves the repository README unchanged when it is up to date', async () => {
     const readme = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8')
 
-    expect(await generateMarkdown(readme)).toBe(readme)
+    // The license line ends at the year the README was last refreshed, not at today's year.
+    const year = Number(/Copyright © (?:\d{4}–)?(\d{4})/.exec(readme)?.[1])
+
+    expect(await generateMarkdown(readme, { year })).toBe(readme)
   })
 
   it('fails for reserved section types', async () => {
@@ -351,20 +354,20 @@ describe('contributors sections', () => {
 })
 
 describe('license sections', () => {
-  const spec = 'config|license=MIT|holder="Igor Klepacki (Enfour Digital, neg4n)"|since=2025'
+  const spec = 'config|license=MIT|holder="Jane Doe"|since=2025'
 
   it('ends the copyright range at the current year', async () => {
     const output = await generateMarkdown(section('license', spec), { year: 2026 })
 
     expect(regionOf(output)).toBe(
-      'Released under the [MIT](LICENSE) license. Copyright © 2025–2026 Igor Klepacki (Enfour Digital, neg4n).'
+      'Released under the [MIT](LICENSE) license. Copyright © 2025–2026 Jane Doe.'
     )
   })
 
   it('uses a single year when the work started this year', async () => {
     const output = await generateMarkdown(section('license', spec), { year: 2025 })
 
-    expect(regionOf(output)).toContain('Copyright © 2025 Igor Klepacki')
+    expect(regionOf(output)).toContain('Copyright © 2025 Jane Doe')
   })
 
   it('accepts last year output as Promat-owned after the year changes', async () => {

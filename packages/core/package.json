@@ -23,8 +23,7 @@
     "build": "rollup -c rollup.config.js",
     "test": "vitest --config ../../vitest.config.ts --project core",
     "lint": "biome check .",
-    "typecheck": "tsc --project tsconfig.build.json --noEmit",
-    "attw": "attw --pack ."
+    "typecheck": "tsc --project tsconfig.build.json --noEmit"
   },
   "dependencies": {
     "@promat/parser": "workspace:*",

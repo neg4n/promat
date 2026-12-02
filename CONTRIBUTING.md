@@ -14,7 +14,7 @@ pnpm release:check
 pnpm release:bundle
 ```
 
-5. Open a PR. CI validates lint, typecheck, test, and build on Node 22 and 24.
+5. Open a PR. CI runs lint, typecheck, test and build on Node 24 and checks that the skill spec copy matches `packages/parser/SPEC.md`.
 
 ## Package Targets
 
