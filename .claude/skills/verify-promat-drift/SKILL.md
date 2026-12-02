@@ -21,7 +21,7 @@ These are the SPEC.md promises in §1.2 ("Promat changes only these lines; the r
 
 Run the check if the diff touches any of these:
 
-- `packages/promat-action/src/index.ts`: `evaluatePromatFile`, `findManagedDrift`, `recordSections`, `buildSectionManifest`, `generateMarkdown`, `spliceManagedRegions`, `locatePromatSections`, `maskFencedCode`, `MANIFEST_VERSION`, `MAX_RECORDED_HASHES`, or the cache, drift, write and PR steps of `run()`.
+- `packages/promat-action/src/index.ts`: `evaluatePromatFile`, `findManagedDrift`, `recordSections`, `mergeManifestFiles`, `buildSectionManifest`, `generateMarkdown`, `spliceManagedRegions`, `locatePromatSections`, `maskFencedCode`, `MANIFEST_VERSION`, `MAX_RECORDED_HASHES`, or the cache, drift, write and PR steps of `run()`.
 - `packages/promat-action/src/sections.ts` (rendered output feeds the hashes).
 - `packages/core/src/remark-promat.ts`, `packages/parser/src/*` (how specs and regions are read).
 - `.github/workflows/promat.yml` (checkout, concurrency, how the action is called).
@@ -30,7 +30,7 @@ Run the check if the diff touches any of these:
 To see whether covered code moved since the last confirmation:
 
 ```sh
-git log --oneline 7853444..HEAD -- packages/promat-action/src packages/core/src packages/parser/src .github/workflows/promat.yml
+git log --oneline d0c357a..HEAD -- packages/promat-action/src packages/core/src packages/parser/src .github/workflows/promat.yml
 ```
 
 ## Run it
@@ -39,7 +39,7 @@ git log --oneline 7853444..HEAD -- packages/promat-action/src packages/core/src 
 pnpm exec vitest run --config vitest.config.ts --project promat-action-verify --silent=false
 ```
 
-It takes under a second and uses the repo's own Vitest 5.1.2 and Node, so there is nothing to install. The model is `packages/promat-action/verify/drift-protocol.check.ts`, registered as the `promat-action-verify` project in `vitest.config.ts`. It is not part of `pnpm test` or CI, because the known findings below are real bugs and would turn CI red.
+It takes about 12 seconds (most of it the combined scenario) and uses the repo's own Vitest 5.1.2 and Node, so there is nothing to install. The model is `packages/promat-action/verify/drift-protocol.check.ts`, registered as the `promat-action-verify` project in `vitest.config.ts`. It is not part of `pnpm test` or CI, to keep CI fast; run it on every change that touches the covered code.
 
 Each property prints `holds over N states` or its shortest counterexample as numbered steps, for example:
 
@@ -52,15 +52,17 @@ NoFalseDrift / spec edits: "README.md" was last written by promat, yet the run f
   ...
 ```
 
-## Baseline at 7853444
+## Baseline at d0c357a
 
-`Tests 4 passed | 3 expected fail (7)`. The expected failures are known findings in the current code, listed in `KNOWN_FINDINGS`:
+`Tests 9 passed (9)`: both properties hold in every scenario, and `DetectsHandEdits` is reached. `KNOWN_FINDINGS` is empty.
 
-1. **`NoFalseDrift / spec edits`: a stale PR merged after a spec edit is reported as a hand edit.** Run 1 opens a PR for spec A. You change the spec to B. Run 2 opens a second PR for B and records only B's output. You merge run 1's PR: git merges it cleanly, because the spec lines and the region lines do not touch (checked with real git). Run 3 sees spec B over A's output, which is in no record for B, and fails. Every later run fails the same way until the spec changes again, because a failing run never saves the cache. Cause: `findManagedDrift` only accepts content recorded under the *current* spec hash.
-2. **`NoFalseDrift / overlapping runs`: two overlapping runs across New Year lose a recorded output.** Run 1 starts in 2025, run 2 starts in 2026, and both restore the same manifest. Each saves its own output, and the later save replaces the earlier one. Merging run 1's PR then fails run 3. Rare: it needs overlapping runs (the caller workflow has no `concurrency` group) and a stale PR whose output differs, which only the year does today.
-3. **`PrTouchesOnlyRegions / spec edits`: a PR opened during a spec push reverts the spec.** `run()` computes whole files from the job's checkout, then branches from the newest `origin/<base>` (`git fetch` / `checkout -B`) and writes those whole files over it. Anything pushed to that file during the run, such as a spec edit, is reverted in the PR.
+History: at 7853444 the check found three bugs. All three were fixed in d0c357a, and each would show up again as a counterexample if reintroduced:
 
-`it.fails` keeps the suite green on this baseline and prints each counterexample. If a known finding starts passing, the code changed: confirm the fix and move it out of `KNOWN_FINDINGS`. Never add a new violation to `KNOWN_FINDINGS` to make the run pass; report it.
+1. A stale PR merged after a spec edit was reported as a hand edit, because records were kept per spec. Records now keep every output for the section across spec edits (manifest v3).
+2. Overlapping runs replaced each other's saved records. `run()` now restores the newest manifest again and merges it in with `mergeManifestFiles` before saving, and `promat.yml` serialises jobs with a `concurrency` group.
+3. A PR opened while someone pushed reverted that push, because `run()` read an old checkout and wrote whole files onto a newer base. `run()` now fetches the base and runs `checkout -B` before reading any README.
+
+If a new violation appears, report it with its trace. Add it to `KNOWN_FINDINGS` (which turns it into an expected failure) only when the user decides to ship with it, never to make a run pass.
 
 ## Real bug or modeling error?
 
@@ -68,7 +70,11 @@ A new counterexample is a real bug until shown otherwise. Replay it step by step
 
 - Rendering, hashing, drift detection and the recorded manifest **are the real code**: `generateMarkdown`, `evaluatePromatFile` and `parsePromatSections` from `src/index.ts`.
 - **Modeled by hand**, and so where a modeling error can hide:
-  - `finishRun` mirrors `run()`: evaluate the files in glob order, throw on the first drift before `saveCache`, persist `{...cached.files, [file]: record}`, open one PR per run.
+  - `finishRun` mirrors `run()`:
+    - read every file at the run's base commit;
+    - evaluate the files in glob order, throwing on the first drift before `saveCache`;
+    - merge the newest saved manifest in with the real `mergeManifestFiles`, then save;
+    - open one PR per run, based on that same commit.
   - The cache keeps only its newest manifest, since restore by prefix returns the newest entry.
   - `mergeDoc` is a field-level three-way merge: spec and region conflict only with themselves.
   - Runs, PRs and hand edits are atomic steps.
@@ -79,29 +85,35 @@ A pass covers only the bounds.
 
 ## Bounds and what is left out
 
-- **Scenarios** (`SEQUENTIAL`, `OVERLAPPING`, `SPEC_EDITS`), each over 2 README files (`README.md`, `packages/parser/README.md`) and at most 3 runs:
+- **Scenarios**, each over 2 README files (`README.md`, `packages/parser/README.md`):
   - `SEQUENTIAL`: at most 1 run at a time, 1 hand edit, 1 year rollover, no spec edits.
   - `OVERLAPPING`: as `SEQUENTIAL`, but 2 runs may overlap and there are no hand edits.
   - `SPEC_EDITS`: as `SEQUENTIAL`, but 1 spec edit and no hand edits.
+  - `COMBINED`: 4 runs, 2 may overlap, 1 spec edit, 1 hand edit, 1 year rollover (160,677 states).
+  - `SEQUENTIAL`, `OVERLAPPING` and `SPEC_EDITS` allow at most 3 runs.
+  - `OVERLAPPING` and `COMBINED` stand for the action used directly; `promat.yml` itself no longer overlaps.
 - **One section type:** a single `license` section per file. The year is the only external input that changes output; badges and contributors render the same for the same spec.
 - **Not modeled:**
   - Cache misses and evictions. They only skip the check, as SPEC.md §1.3 says.
   - `MAX_RECORDED_HASHES` (20). It would need 21 distinct outputs for one spec, and only the year varies.
   - License-file bumping.
   - Several callers with different `readme` inputs. They get separate cache prefixes.
+  - The moment between the second restore and the save: two saves in the same instant can still drop one record.
   - PR closing, and merge conflicts beyond field level.
   - Branch names and API failures.
 
-To widen a scenario, raise its bounds in `drift-protocol.check.ts` and keep a full run under about 10 seconds.
+To widen a scenario, raise its bounds in `drift-protocol.check.ts` and keep a full run under about 20 seconds.
 
 ## When a change is intended
 
 - If you change the protocol on purpose, update the model in the same change, and keep every action pointing at the code it mirrors. Then run the check, show a property failing on a scratch break, revert the break, and confirm the baseline.
-- Scratch breaks that must fail:
-  - Drop the `previous.contentHashes` line in `recordSections`: `NoFalseDrift / sequential` fails.
-  - Make `findManagedDrift` never report: `DetectsHandEdits` fails.
-  - Splice from `region.begin` instead of `region.begin + 1` in `spliceManagedRegions`: `PrTouchesOnlyRegions` fails in every scenario.
-- Then update the sync commit above (`7853444`) and the baseline, but **only after confirming** that the model describes the code at the new commit.
+- Scratch breaks that must fail (edit `packages/promat-action/src/index.ts`, run, then restore the file):
+  - In `mergeManifestFiles`, `return ours` first: `NoFalseDrift / overlapping runs` and `/ combined` fail.
+  - Do that **and** replace `previous ? previous.contentHashes : current ? [current.contentHash] : []` in `recordSections` with `current ? [current.contentHash] : []`: `NoFalseDrift` fails in every scenario. Either change alone is masked by the other: the merge restores what the record dropped.
+  - In `findManagedDrift`, replace the `!previous.contentHashes.includes(...)` condition with `false`: `DetectsHandEdits` fails.
+  - In `spliceManagedRegions`, splice from `region.begin` instead of `region.begin + 1`: every test fails.
+- The PR fix (branch before reading) lives in the order of steps in `run()`, which the model mirrors but does not execute. `packages/promat-action/test/manifest.test.ts` guards that order and the `concurrency` group.
+- Then update the sync commit above (`d0c357a`) and the baseline, but **only after confirming** that the model describes the code at the new commit.
 
 ## Keep the rest in sync too
 
