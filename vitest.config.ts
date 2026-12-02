@@ -81,6 +81,21 @@ export default defineConfig({
           },
         },
       },
+      {
+        test: {
+          ...sharedTestOptions,
+          name: 'promat-action-verify',
+          root: nxAwarePath('./packages/promat-action', import.meta.url),
+          include: ['verify/**/*.check.ts'],
+          testTimeout: 600_000,
+        },
+        resolve: {
+          alias: {
+            '@promat/core': nxAwarePath('./packages/core/src', import.meta.url),
+            '@promat/parser': nxAwarePath('./packages/parser/src', import.meta.url),
+          },
+        },
+      },
     ],
   },
 })

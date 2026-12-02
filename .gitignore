@@ -134,5 +134,6 @@ coverage
 *.tgz
 *.tar.gz
 
-# Claude code
-.claude/
+# Claude code: keep project skills, ignore local state
+.claude/*
+!.claude/skills/
