@@ -6,6 +6,7 @@ import {
   evaluatePromatFile,
   generateMarkdown,
   hashContent,
+  mergeManifestFiles,
   parsePromatSections,
   renderBadgesMarkdown,
 } from '@promat/promat-action'
@@ -60,7 +61,7 @@ describe('buildSectionManifest', () => {
 })
 
 describe('evaluatePromatFile', () => {
-  it('rejects manual drift when the spec hash is unchanged', () => {
+  it('rejects content Promat never produced', () => {
     const original = [
       '<!-- promat:spec:badges status dynamic=true',
       'static|label=Promat|message=managed',
@@ -84,7 +85,6 @@ describe('evaluatePromatFile', () => {
       generated,
       cachedSections: {
         'badges:status': {
-          specHash: hashContent('static|label=Promat|message=managed'),
           contentHashes: [hashContent('generated')],
         },
       },
@@ -117,7 +117,6 @@ describe('evaluatePromatFile', () => {
       generated,
       cachedSections: {
         'badges:status': {
-          specHash: hashContent('static|label=Promat|message=managed'),
           contentHashes: [hashContent('generated')],
         },
       },
@@ -125,6 +124,43 @@ describe('evaluatePromatFile', () => {
 
     expect(evaluation.driftMessage).toBeUndefined()
     expect(evaluation.hasChanges).toBe(true)
+  })
+
+  it('rejects a hand edit pushed together with a spec change', () => {
+    const fileWith = (spec: string, content: string) =>
+      [
+        '<!-- promat:spec:badges status',
+        spec,
+        '-->',
+        '<!-- promat:begin:badges status -->',
+        content,
+        '<!-- promat:end:badges status -->',
+      ].join('\n')
+
+    const evaluation = evaluatePromatFile({
+      original: fileWith('static|label=Promat|message=next', 'typed by hand'),
+      generated: fileWith('static|label=Promat|message=next', 'generated next'),
+      cachedSections: { 'badges:status': { contentHashes: [hashContent('generated')] } },
+    })
+
+    expect(evaluation.driftMessage).toContain('badges:status')
+  })
+})
+
+describe('mergeManifestFiles', () => {
+  it('keeps the outputs recorded by an overlapping run', () => {
+    const merged = mergeManifestFiles(
+      { 'README.md': { sections: { 'badges:top': { contentHashes: ['ours'] } } } },
+      {
+        'README.md': { sections: { 'badges:top': { contentHashes: ['theirs', 'ours'] } } },
+        'packages/a/README.md': { sections: { 'license:legal': { contentHashes: ['a'] } } },
+      }
+    )
+
+    expect(merged).toEqual({
+      'README.md': { sections: { 'badges:top': { contentHashes: ['ours', 'theirs'] } } },
+      'packages/a/README.md': { sections: { 'license:legal': { contentHashes: ['a'] } } },
+    })
   })
 })
 
@@ -145,7 +181,7 @@ describe('evaluatePromatFile after an update PR', () => {
       original: fileWith('fresh'),
       generated: fileWith('fresh'),
       cachedSections: {
-        'badges:status': { specHash: hashContent(spec), contentHashes: [hashContent('stale')] },
+        'badges:status': { contentHashes: [hashContent('stale')] },
       },
     })
 
@@ -161,7 +197,6 @@ describe('evaluatePromatFile after an update PR', () => {
       generated: fileWith('third'),
       cachedSections: {
         'badges:status': {
-          specHash: hashContent(spec),
           contentHashes: [hashContent('second'), hashContent('first')],
         },
       },
@@ -169,6 +204,29 @@ describe('evaluatePromatFile after an update PR', () => {
 
     expect(evaluation.driftMessage).toBeUndefined()
     expect(evaluation.hasChanges).toBe(true)
+  })
+
+  it('accepts an older Promat PR merged after the spec was edited', () => {
+    const evaluation = evaluatePromatFile({
+      original: fileWith('output for the old spec').replace(
+        spec,
+        'static|label=Promat|message=next'
+      ),
+      generated: fileWith('output for the new spec').replace(
+        spec,
+        'static|label=Promat|message=next'
+      ),
+      cachedSections: {
+        'badges:status': {
+          contentHashes: [
+            hashContent('output for the new spec'),
+            hashContent('output for the old spec'),
+          ],
+        },
+      },
+    })
+
+    expect(evaluation.driftMessage).toBeUndefined()
   })
 
   it('ignores example markers inside fenced code', () => {

@@ -42,3 +42,24 @@ describe('reusable promat workflow', () => {
     expect(Object.keys(step?.with ?? {}).sort()).toEqual([...inputNames].sort())
   })
 })
+
+describe('run() ordering', () => {
+  it('branches from the newest base before reading any README', () => {
+    const source = readRepoFile('packages/promat-action/src/index.ts')
+    const branch = source.indexOf("execGit(['checkout', '-B', branchName")
+    const read = source.indexOf('await resolvePaths(readmeInput)')
+
+    // Reading an older checkout and writing whole files onto a newer base reverts concurrent pushes.
+    expect(branch).toBeGreaterThan(0)
+    expect(branch).toBeLessThan(read)
+  })
+
+  it('runs one Promat job per repository and README set at a time', () => {
+    const workflow = parse(readRepoFile('.github/workflows/promat.yml')) as {
+      jobs: { promat: { concurrency?: { group?: string; 'cancel-in-progress'?: boolean } } }
+    }
+
+    expect(workflow.jobs.promat.concurrency?.group).toContain('inputs.readme')
+    expect(workflow.jobs.promat.concurrency?.['cancel-in-progress']).toBe(false)
+  })
+})

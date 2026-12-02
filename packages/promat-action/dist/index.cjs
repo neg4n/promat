@@ -199683,7 +199683,7 @@ const renderLicenseMarkdown = (spec, environment) => {
     return `Released under the [${license}](${href}) license. Copyright © ${years} ${holder}${period}`;
 };
 
-const MANIFEST_VERSION = 2;
+const MANIFEST_VERSION = 3;
 const MAX_RECORDED_HASHES = 20;
 const DEFAULT_README = 'README.md';
 const DEFAULT_COMMIT_MESSAGE = 'chore: refresh promat-managed content [skip ci]';
@@ -199929,7 +199929,7 @@ const buildSectionManifest = (sections) => {
 const findManagedDrift = (currentManifest, generatedManifest, cachedSections) => {
     for (const [key, current] of Object.entries(currentManifest)) {
         const previous = cachedSections[key];
-        if (!previous || previous.specHash !== current.specHash) {
+        if (!previous) {
             continue;
         }
         if (current.contentHash === generatedManifest[key]?.contentHash) {
@@ -199948,15 +199948,24 @@ const recordSections = (currentManifest, generatedManifest, cachedSections) => {
         const previous = cachedSections[key];
         const hashes = [
             generated.contentHash,
-            ...(current?.specHash === generated.specHash ? [current.contentHash] : []),
-            ...(previous?.specHash === generated.specHash ? previous.contentHashes : []),
+            ...(previous ? previous.contentHashes : current ? [current.contentHash] : []),
         ];
-        record[key] = {
-            specHash: generated.specHash,
-            contentHashes: [...new Set(hashes)].slice(0, MAX_RECORDED_HASHES),
-        };
+        record[key] = { contentHashes: [...new Set(hashes)].slice(0, MAX_RECORDED_HASHES) };
     }
     return record;
+};
+const mergeManifestFiles = (ours, theirs) => {
+    const merged = { ...theirs, ...ours };
+    for (const [file, ourFile] of Object.entries(ours)) {
+        const theirSections = theirs[file]?.sections ?? {};
+        const sections = { ...ourFile.sections };
+        for (const [key, ourRecord] of Object.entries(ourFile.sections)) {
+            const hashes = [...ourRecord.contentHashes, ...(theirSections[key]?.contentHashes ?? [])];
+            sections[key] = { contentHashes: [...new Set(hashes)].slice(0, MAX_RECORDED_HASHES) };
+        }
+        merged[file] = { sections };
+    }
+    return merged;
 };
 const hasDynamicDiff = (currentManifest, generatedManifest) => {
     return Object.entries(generatedManifest).some(([key, section]) => {
@@ -200134,11 +200143,14 @@ const run = async () => {
             return;
         }
     }
+    const workspaceRoot = process.env['GITHUB_WORKSPACE'] ?? process.cwd();
+    const branchName = `promat-action/update-${Date.now()}`;
+    await execGit(['fetch', 'origin', baseBranch], workspaceRoot);
+    await execGit(['checkout', '-B', branchName, `origin/${baseBranch}`], workspaceRoot);
     const readmePaths = await resolvePaths(readmeInput);
     if (readmePaths.length === 0) {
         throw promatError(`no README files found for pattern: ${readmeInput}`);
     }
-    const workspaceRoot = process.env['GITHUB_WORKSPACE'] ?? process.cwd();
     const cacheDir = path$4.join(workspaceRoot, '.promat', 'action-cache');
     const artifactDir = path$4.join(workspaceRoot, '.promat', 'action-artifacts');
     await mkdirP(cacheDir);
@@ -200200,10 +200212,12 @@ const run = async () => {
             }
         }
     }
+    await restoreCache([cacheFile], cacheKey, [cacheKeyPrefix]);
+    const newestManifest = await readManifest(cacheFile);
     const manifest = {
         version: MANIFEST_VERSION,
         generatedAt: new Date().toISOString(),
-        files: persistedFiles,
+        files: mergeManifestFiles(persistedFiles, newestManifest?.files ?? {}),
     };
     await fs$3.writeFile(cacheFile, JSON.stringify(manifest, null, 2));
     try {
@@ -200222,7 +200236,6 @@ const run = async () => {
         info('No promat output changes detected.');
         return;
     }
-    const branchName = `promat-action/update-${Date.now()}`;
     const authorEnv = {
         ...buildEnv(process.env),
         GIT_AUTHOR_NAME: 'github-actions[bot]',
@@ -200230,8 +200243,6 @@ const run = async () => {
         GIT_COMMITTER_NAME: 'github-actions[bot]',
         GIT_COMMITTER_EMAIL: 'github-actions[bot]@users.noreply.github.com',
     };
-    await execGit(['fetch', 'origin', baseBranch], workspaceRoot);
-    await execGit(['checkout', '-B', branchName, `origin/${baseBranch}`], workspaceRoot);
     for (const file of updatedFiles) {
         await fs$3.writeFile(file.filePath, file.content, 'utf8');
     }
@@ -200269,6 +200280,7 @@ exports.evaluatePromatFile = evaluatePromatFile;
 exports.formatYearRange = formatYearRange;
 exports.generateMarkdown = generateMarkdown;
 exports.hashContent = hashContent;
+exports.mergeManifestFiles = mergeManifestFiles;
 exports.parsePromatSections = parsePromatSections;
 exports.renderBadgesMarkdown = renderBadgesMarkdown;
 exports.renderContributorsMarkdown = renderContributorsMarkdown;

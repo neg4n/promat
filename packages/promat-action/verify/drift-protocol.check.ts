@@ -14,6 +14,7 @@ import {
   evaluatePromatFile,
   type FileManifest,
   generateMarkdown,
+  mergeManifestFiles,
   parsePromatSections,
 } from '../src/index'
 
@@ -80,7 +81,7 @@ type Manifest = Readonly<Record<string, FileManifest>>
 
 type Run = Readonly<{
   id: number
-  /** promat.yml "Checkout repository": the files as main had them when the job started. */
+  /** run() `git fetch origin <base>` + `checkout -B <branch> origin/<base>`, before any file is read. */
   checkout: Readonly<Record<string, Doc>>
   /** index.ts restoreCache + readManifest: the newest saved manifest, or none. */
   manifest: Manifest | undefined
@@ -91,9 +92,9 @@ type Run = Readonly<{
 type PullRequest = Readonly<{
   /** The run that opened it. */
   run: number
-  /** main at `git fetch origin <base>` / `checkout -B` (index.ts 832-833). */
+  /** The commit run() branched from and read every file at: the run's checkout. */
   base: Readonly<Record<string, Doc>>
-  /** Whole files written over that base (index.ts 835-837). */
+  /** Whole files written over that base (run(): `fs.writeFile` for each updated file). */
   files: Readonly<Record<string, Doc>>
 }>
 
@@ -160,7 +161,7 @@ const finishRun = async (state: State, run: Run, files: ReadonlyArray<string>) =
     })
 
     if (evaluation.driftMessage) {
-      // index.ts 759-760: throws before the cache save and before any PR.
+      // run(): `throw promatError(... driftMessage)`, before the cache save and before any PR.
       return { event: { kind: 'drift', file, author: doc.author } as const, state }
     }
 
@@ -171,13 +172,13 @@ const finishRun = async (state: State, run: Run, files: ReadonlyArray<string>) =
     }
   }
 
-  // index.ts 805: saveCache under a fresh key, which becomes the newest entry.
-  const next: State = { ...state, cache: persisted }
+  // run(): restore the newest manifest again, merge it in, then saveCache under a fresh key.
+  const next: State = { ...state, cache: mergeManifestFiles(persisted, state.cache ?? {}) }
   if (Object.keys(updated).length === 0) {
     return { event: { kind: 'quiet' } as const, state: next }
   }
 
-  const pr: PullRequest = { run: run.id, base: state.main, files: updated }
+  const pr: PullRequest = { run: run.id, base: run.checkout, files: updated }
   return { event: { kind: 'pr', pr, texts } as const, state: { ...next, prs: [...next.prs, pr] } }
 }
 
@@ -386,11 +387,21 @@ export const SEQUENTIAL: Bounds = {
   maxYearTicks: 1,
 }
 
-/** As SEQUENTIAL, but two runs may overlap (the caller workflow has no concurrency group). */
+/** As SEQUENTIAL, but two runs may overlap: the action used directly, without promat.yml's concurrency group. */
 export const OVERLAPPING: Bounds = { ...SEQUENTIAL, maxConcurrentRuns: 2, maxHandEdits: 0 }
 
 /** As SEQUENTIAL, plus one spec edit: the spec-driven change workflow. */
 export const SPEC_EDITS: Bounds = { ...SEQUENTIAL, maxHandEdits: 0, maxSpecEdits: 1 }
+
+/** Everything at once: overlapping runs, a spec edit, a hand edit and a year rollover, 4 runs. */
+export const COMBINED: Bounds = {
+  files: MONOREPO,
+  maxRuns: 4,
+  maxConcurrentRuns: 2,
+  maxSpecEdits: 1,
+  maxHandEdits: 1,
+  maxYearTicks: 1,
+}
 
 const report = (result: Result) =>
   result.violation
@@ -402,11 +413,7 @@ const report = (result: Result) =>
  * failure and prints its counterexample. If one starts passing, the code changed: recheck and move it
  * to the passing list. See .claude/skills/verify-promat-drift/SKILL.md.
  */
-const KNOWN_FINDINGS = new Set([
-  'NoFalseDrift / overlapping runs',
-  'NoFalseDrift / spec edits',
-  'PrTouchesOnlyRegions / spec edits',
-])
+const KNOWN_FINDINGS = new Set<string>([])
 
 describe('drift protocol', () => {
   it('can detect a real hand edit (model is not vacuous)', async () => {
@@ -419,6 +426,7 @@ describe('drift protocol', () => {
     ['sequential', SEQUENTIAL],
     ['overlapping runs', OVERLAPPING],
     ['spec edits', SPEC_EDITS],
+    ['combined', COMBINED],
   ] as const) {
     for (const property of [NoFalseDrift, PrTouchesOnlyRegions]) {
       const name = `${property.name} / ${scenario}`

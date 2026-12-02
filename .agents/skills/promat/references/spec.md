@@ -55,8 +55,8 @@ npm-downloads|package=@promat/parser|period=year
 ### 1.3 Ownership and drift
 
 - Edit the spec, not the region.
-- Promat fails a run when a region differs from every output Promat produced or accepted for the same spec text. This needs a manifest from an earlier run; the first run, a cache miss, a changed spec, or a renamed id is not checked.
-- The spec hash covers the spec body exactly (comments and whitespace included), not the header.
+- Promat fails a run when a region differs from every output Promat produced or accepted for that `<type>:<id>`, under this spec or an earlier one. An update PR for an older spec can therefore still be merged after the spec changes, while a hand edit pushed together with a spec change is still caught.
+- This needs a manifest from an earlier run. The first run, a cache miss, or a renamed id is not checked.
 
 ---
 
