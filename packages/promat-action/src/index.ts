@@ -557,7 +557,7 @@ const renderSection = (
 
   if (spec.errors.length > 0) {
     throw promatError(
-      `section "${context.sectionType}:${context.sectionId}" has ${spec.errors.length} spec error(s).`
+      `section "${context.sectionType}:${context.sectionId}" has ${spec.errors.length} spec error(s): ${spec.errors.map(error => error.message).join('; ')}`
     )
   }
 

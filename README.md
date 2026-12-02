@@ -1,63 +1,101 @@
 # Promat
 
-Programmatic Markdown sections for repositories that want generated README content without giving up reviewable Markdown.
+Write a one-line spec in an HTML comment. Promat keeps the Markdown under it current and sends you a pull request when it changes.
 
-<!-- promat:spec:badges status dynamic=true
-static|label=Promat|message=Action-first|href=https://github.com/neg4n/promat
-static|label=Scope|message=Badges-v0|href=https://github.com/neg4n/promat
+<!-- promat:spec:badges top
+config|style=flat-square
+github-license|owner=neg4n|repo=promat
+static|label="runs on"|message="GitHub Actions"|logo=githubactions|href=packages/promat-action/README.md
+static|label=sections|message="badges, contributors, license"|href=packages/parser/SPEC.md
 -->
+<!-- promat:begin:badges top -->
 
-<!-- promat:begin:badges status -->
+[![License information for neg4n/promat](https://img.shields.io/github/license/neg4n/promat?style=flat-square\&color=111111\&labelColor=050505\&label=license\&logo=github\&logoColor=f5f5f5)](https://github.com/neg4n/promat/blob/HEAD/LICENSE) [![runs on: GitHub Actions](https://img.shields.io/badge/runs%20on-GitHub%20Actions-111111?style=flat-square\&color=111111\&labelColor=050505\&label=runs+on\&message=GitHub+Actions\&logo=githubactions\&logoColor=f5f5f5)](packages/promat-action/README.md) [![sections: badges, contributors, license](https://img.shields.io/badge/sections-badges,%20contributors,%20license-111111?style=flat-square\&color=111111\&labelColor=050505\&label=sections\&message=badges%2C+contributors%2C+license)](packages/parser/SPEC.md)
 
-[![Promat: Action-first](https://img.shields.io/badge/Promat-Action--first-111111?style=flat\&color=111111\&labelColor=050505\&label=Promat\&message=Action-first)](https://github.com/neg4n/promat) [![Scope: Badges-v0](https://img.shields.io/badge/Scope-Badges--v0-111111?style=flat\&color=111111\&labelColor=050505\&label=Scope\&message=Badges-v0)](https://github.com/neg4n/promat)
+<!-- promat:end:badges top -->
 
-<!-- promat:end:badges status -->
+## Setup
 
-Promat v0 ships as a GitHub Action for managed badge, contributor and license sections, and keeps license-file years current. You write a small Promat spec in HTML comments, Promat regenerates the owned region, and the action opens a pull request when generated output changes.
-
-## Use It
-
-Call the reusable workflow and pin it by full release commit SHA (see `RELEASES.md`). The job runs the Promat action from that same commit.
+Add `.github/workflows/readme.yml` to your repository, pinned to a release commit from [`RELEASES.md`](RELEASES.md):
 
 ```yaml
 name: Refresh README
-
 on:
-  push:
-    branches: [main]
+  schedule: [{ cron: '0 6 * * 1' }]
   workflow_dispatch:
 
 jobs:
   promat:
-    permissions:
-      contents: write
-      pull-requests: write
+    permissions: { contents: write, pull-requests: write }
     uses: neg4n/promat/.github/workflows/promat.yml@<release-commit-sha>
-    with:
-      readme: README.md
-      app-client-id: ${{ vars.PROMAT_APP_CLIENT_ID }}
-    secrets:
-      app-private-key: ${{ secrets.PROMAT_APP_PRIVATE_KEY }}
 ```
 
-The GitHub App inputs are optional. Without them Promat uses `GITHUB_TOKEN`, and its update PRs will not trigger your CI. To call the action directly instead, see `packages/promat-action/README.md`.
-
-## Markup
+Then add sections to your README. Each one is a spec followed by the region Promat owns:
 
 ```md
-<!-- promat:spec:badges example
-static|label=Promat|message=Managed
+<!-- promat:spec:badges top
+npm-downloads|package=@acme/widget|period=year
 -->
-<!-- promat:begin:badges example -->
-Promat generated Markdown goes here.
-<!-- promat:end:badges example -->
+<!-- promat:begin:badges top -->
+<!-- promat:end:badges top -->
 ```
 
-Edit the spec, not the generated region. Direct edits inside generated regions are treated as drift.
+## Sections
 
-## More
+**Badges.** Shields badges, rendered in order on one line.
 
-- Action inputs and behavior: `packages/promat-action/README.md`
-- DSL specification: `packages/parser/SPEC.md`
-- Release model: `RELEASES.md`
-- Contributing: `CONTRIBUTING.md`
+```text
+config|style=flat-square
+static|label=status|message=stable
+github-license|owner=acme|repo=widget
+npm-downloads|package=@acme/widget|period=year
+tech-stack|name=TypeScript
+```
+
+**Contributors.** A [contrib.rocks](https://contrib.rocks) avatar grid for the current repository.
+
+```text
+config|max=24|columns=8
+```
+
+**License.** A one-line notice whose year range ends at the current year.
+
+```text
+config|license=MIT|holder="Jane Doe"|since=2025
+```
+
+**License files.** No markup needed. Promat extends the year on every `Copyright` line in `LICENSE`, `LICENCE` and `COPYING` files, so `2025` becomes `2025-2026`.
+
+## Rules
+
+- Edit the spec, never the region. A hand-edited region fails the run instead of being overwritten.
+- Only regions change. The rest of the file stays byte-for-byte the same.
+- Markers inside code fences are examples, like the ones above.
+
+## Docs
+
+- [Action inputs, GitHub App tokens, direct use](packages/promat-action/README.md)
+- [Full DSL specification](packages/parser/SPEC.md)
+- [Releases and pins](RELEASES.md) · [Contributing](CONTRIBUTING.md)
+
+## Contributors
+
+<!-- promat:spec:contributors people
+config|repository=neg4n/promat
+-->
+<!-- promat:begin:contributors people -->
+
+[![Contributors to neg4n/promat](https://contrib.rocks/image?repo=neg4n%2Fpromat)](https://github.com/neg4n/promat/graphs/contributors)
+
+<!-- promat:end:contributors people -->
+
+## License
+
+<!-- promat:spec:license legal
+config|license=MIT|holder="Igor Klepacki, trading as Enfour Digital"|since=2025
+-->
+<!-- promat:begin:license legal -->
+
+Released under the [MIT](LICENSE) license. Copyright © 2025–2026 Igor Klepacki, trading as Enfour Digital.
+
+<!-- promat:end:license legal -->

@@ -199999,7 +199999,7 @@ const renderSection = (context, environment, reportMessage) => {
         throw promatError(`section "${context.sectionType}:${context.sectionId}" is missing its spec block.`);
     }
     if (spec.errors.length > 0) {
-        throw promatError(`section "${context.sectionType}:${context.sectionId}" has ${spec.errors.length} spec error(s).`);
+        throw promatError(`section "${context.sectionType}:${context.sectionId}" has ${spec.errors.length} spec error(s): ${spec.errors.map(error => error.message).join('; ')}`);
     }
     return context.replace(renderSectionBody(spec, environment, reportMessage));
 };

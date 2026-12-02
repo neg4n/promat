@@ -2,9 +2,38 @@
 
 Promat Action regenerates Promat-managed sections (badges, contributors, license) in Markdown files, extends copyright years in license files, and opens a pull request when anything changes.
 
-## Usage
+## Reusable Workflow
 
-Most repositories should call the reusable workflow shown in the root `README.md`. To use the action directly:
+Most repositories should call the reusable workflow. It checks out the caller, runs this action from the same pinned commit, and opens the update PR:
+
+```yaml
+jobs:
+  promat:
+    permissions: { contents: write, pull-requests: write }
+    uses: neg4n/promat/.github/workflows/promat.yml@<release-commit-sha>
+    with:
+      readme: README.md
+      app-client-id: ${{ vars.PROMAT_APP_CLIENT_ID }}
+    secrets:
+      app-private-key: ${{ secrets.PROMAT_APP_PRIVATE_KEY }}
+```
+
+It accepts every action input below except `token`, plus:
+
+- `app-client-id` (input) and `app-private-key` (secret): optional GitHub App credentials. Both are needed together.
+- Outputs `changed` and `pr-url`, as the action.
+
+### GitHub App Token
+
+Without App credentials Promat uses `GITHUB_TOKEN`. That works, but GitHub does not run CI on pull requests opened with `GITHUB_TOKEN`, so update PRs show no checks. To fix that:
+
+1. Create a GitHub App with **Contents: read and write** and **Pull requests: read and write**, and install it on your repositories.
+2. Store its client ID as the `PROMAT_APP_CLIENT_ID` variable and its private key as the `PROMAT_APP_PRIVATE_KEY` secret, at repository or organization level.
+3. Pass them as shown above.
+
+## Direct Usage
+
+To use the action in your own job:
 
 ```yaml
 - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0

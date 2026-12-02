@@ -15,7 +15,6 @@
     "build": "nx run-many -t build --all",
     "build:action": "nx run promat-action:build",
     "build:check": "nx run-many -t build --all",
-    "attw": "nx run-many -t attw --all",
     "release:check": "nx run-many -t lint typecheck test build --all",
     "release:bundle": "nx run promat-action:build"
   },
@@ -38,7 +37,6 @@
   "license": "MIT",
   "packageManager": "pnpm@10.34.9",
   "devDependencies": {
-    "@arethetypeswrong/cli": "^0.18.5",
     "@biomejs/biome": "2.3.8",
     "@nx/js": "24.1.0",
     "@nx/workspace": "24.1.0",

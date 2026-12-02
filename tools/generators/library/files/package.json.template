@@ -22,8 +22,7 @@
     "build": "rollup -c rollup.config.js",
     "test": "vitest --config ../../vitest.config.ts --project <%= name %>",
     "lint": "biome check .",
-    "typecheck": "tsc --project tsconfig.build.json --noEmit",
-    "attw": "attw --pack ."
+    "typecheck": "tsc --project tsconfig.build.json --noEmit"
   },
   "publishConfig": {
     "access": "public"

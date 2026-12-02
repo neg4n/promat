@@ -209,7 +209,7 @@ config|max=24|columns=8
 Renders a one‑line license notice whose copyright range ends at the current year (UTC):
 
 ```text
-Released under the [MIT](LICENSE) license. Copyright © 2025–2026 Igor Klepacki (Enfour Digital, neg4n).
+Released under the [MIT](LICENSE) license. Copyright © 2025–2026 Jane Doe.
 ```
 
 **Entry kinds**
@@ -227,7 +227,7 @@ Released under the [MIT](LICENSE) license. Copyright © 2025–2026 Igor Klepack
 
 ```md
 <!-- promat:spec:license legal
-config|license=MIT|holder="Igor Klepacki (Enfour Digital, neg4n)"|since=2025
+config|license=MIT|holder="Jane Doe"|since=2025
 -->
 <!-- promat:begin:license legal -->
 <!-- promat:end:license legal -->

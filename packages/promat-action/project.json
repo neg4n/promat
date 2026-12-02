@@ -35,12 +35,6 @@
       "options": {
         "command": "pnpm exec tsc --project packages/promat-action/tsconfig.build.json --noEmit"
       }
-    },
-    "attw": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "pnpm exec attw --pack {projectRoot}"
-      }
     }
   },
   "tags": ["type:package"]
