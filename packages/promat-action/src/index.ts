@@ -28,6 +28,7 @@ import {
 } from '@promat/parser'
 import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
+import { renderAssets } from 'remark-rehype-github-markdown-theme-aware-assets'
 import remarkStringify from 'remark-stringify'
 import { unified } from 'unified'
 import { bumpCopyrightYears, DEFAULT_LICENSE_FILES } from './license-files'
@@ -255,13 +256,26 @@ const buildBadgeAsset = (
   }
 }
 
-const makeBadgeMarkdown = (badge: BadgeAsset): string => {
-  const alt = badge.alt ?? ''
-  if (badge.href?.trim()) {
-    return `[![${alt}](${badge.src})](${badge.href})`
-  }
-  return `![${alt}](${badge.src})`
-}
+type ThemedBadge = Readonly<{ badge: BadgeAsset; baseTheme: 'dark' | 'light' }>
+
+// renderAssets inserts strings into HTML as-is, so attribute values are escaped here.
+const escapeText = (value: string): string =>
+  value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const escapeUrl = (value: string): string =>
+  value.replace(/"/g, '%22').replace(/</g, '%3C').replace(/>/g, '%3E')
+
+/** One `<picture>` per badge with light and dark sources, so badges follow the reader's GitHub theme. */
+const renderThemedBadges = (badges: ReadonlyArray<ThemedBadge>): string =>
+  renderAssets(
+    badges.map(({ badge, baseTheme }) => ({
+      alt: escapeText(badge.alt ?? ''),
+      href: escapeUrl(badge.href?.trim() ? badge.href : '#'),
+      srcLight: escapeUrl(badge.srcLight),
+      srcDark: escapeUrl(badge.srcDark),
+      baseTheme,
+    })),
+    { singleLineOutput: true }
+  )
 
 export const renderBadgesMarkdown = (
   spec: PromatSectionSpec,
@@ -295,10 +309,12 @@ export const renderBadgesMarkdown = (
       ? mergeBadgeOptions(configOptions, entryOptions)
       : entryOptions
     const badge = buildBadgeAsset(variant, entry, mergedOptions, spec.sectionId, reportMessage)
-    return badge ? [badge] : []
+    const baseTheme: ThemedBadge['baseTheme'] =
+      mergedOptions.baseTheme === 'light' ? 'light' : 'dark'
+    return badge ? [{ badge, baseTheme }] : []
   })
 
-  return badges.map(makeBadgeMarkdown).join(' ')
+  return badges.length > 0 ? renderThemedBadges(badges) : ''
 }
 
 const FENCE_PATTERN = /^ {0,3}(`{3,}|~{3,})/

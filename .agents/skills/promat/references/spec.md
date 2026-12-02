@@ -140,7 +140,7 @@ Each section type defines which entry kinds you should use and what keys they ac
 
 ### 4.1 `badges`
 
-Define multiple badges in one section. Badges render in spec order on one line, separated by a space.
+Define multiple badges in one section. Badges render in spec order on one line, separated by a space. Each badge is a linked `<picture>` with a light and a dark shields.io variant, so it follows the reader's GitHub theme.
 
 **Entry kinds**
 
@@ -151,7 +151,7 @@ Define multiple badges in one section. Badges render in spec order on one line, 
 
 - `label`, `message`, `href`, `alt`, `logo`
 - `style`: `flat` (default) | `flat-square` | `plastic` | `for-the-badge` | `social`
-- `baseTheme`: `dark` (default) | `light`
+- `baseTheme`: `dark` (default) | `light`: the variant used by the fallback `<img>` where `<picture>` is not supported
 - `baseUrl` (default `https://img.shields.io`)
 - `query.<name>` or `query-<name>`: extra query parameter for the badge URL
 - `id` (optional): only used in error messages

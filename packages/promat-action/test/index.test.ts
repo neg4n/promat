@@ -269,6 +269,26 @@ describe('generateMarkdown', () => {
     expect(output).toContain('Promat')
   })
 
+  it('renders each badge as a picture with light and dark variants', () => {
+    const specText = 'static|label="say \\"hi\\" <b>"|message=managed|baseTheme=light'
+    const parsed = parseSpecBlock(specText, 'badges', 'status')
+
+    const output = renderBadgesMarkdown({
+      sectionType: 'badges',
+      sectionId: 'status',
+      specText,
+      dynamic: false,
+      entries: parsed.entries,
+      errors: parsed.errors,
+    })
+
+    expect(parsed.errors).toEqual([])
+    expect(output).toContain('<source media="(prefers-color-scheme: light)"')
+    expect(output).toContain('<source media="(prefers-color-scheme: dark)"')
+    expect(output).toContain('alt="say &quot;hi&quot; &lt;b&gt;: managed"')
+    expect(output).toMatch(/<img alt="[^"]*" src="[^"]*labelColor=e5e5e5/)
+  })
+
   it('regenerates a badges region from the DSL inside the spec comment', async () => {
     const input = [
       '<!-- promat:spec:badges status',
@@ -322,7 +342,7 @@ describe('generateMarkdown', () => {
     })
 
     expect(warnings).toEqual([])
-    expect(output.match(/img\.shields\.io/g)).toHaveLength(3)
+    expect(output.match(/<picture>/g)).toHaveLength(3)
   })
 
   it('renders the SPEC.md contributors and license examples', async () => {

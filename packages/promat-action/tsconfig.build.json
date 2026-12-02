@@ -6,7 +6,8 @@
     "declarationMap": true,
     "sourceMap": true,
     "rootDir": "..",
-    "outDir": "./dist"
+    "outDir": "./dist",
+    "skipLibCheck": true
   },
   "include": ["src/**/*"],
   "exclude": ["**/*.test.ts", "**/*.spec.ts", "node_modules", "dist"]
