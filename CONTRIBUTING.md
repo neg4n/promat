@@ -40,6 +40,6 @@ python3 /Users/igorklepacki/.codex/skills/.system/skill-creator/scripts/quick_va
 
 ## Releases
 
-Merges to `main` run the action release workflow. The release flow versions only `promat-action`, rebuilds the committed `dist` bundle, creates an immutable GitHub release, and prints the exact commit SHA consumers should pin.
+Merges to `main` run the action release workflow. The release flow versions only `promat-action`, commits the rebuilt `dist/index.cjs` bundle, tags it, and publishes a GitHub release whose notes include the commit SHA consumers should pin.
 
 Do not add npm publishing back to the v0 release path unless the release model is intentionally changed.

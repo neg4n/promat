@@ -27,7 +27,7 @@ Use this skill for Promat authoring and integration work.
 
 - After changing `packages/parser/SPEC.md`, sync `references/spec.md` from it.
 - After changing parser behavior or DSL docs, run parser tests and skill validation.
-- Keep `packages/promat-action/dist` tracked for action releases.
+- Keep `packages/promat-action/dist/index.cjs` tracked (`git add -f`); it is the only build output the action ships.
 - Keep root `README.md` concise; move agent procedure into this skill and maintainer detail into `CONTRIBUTING.md` or `RELEASES.md`.
 - The current public release pin lives in `RELEASES.md`; update it there after each release.
 - The root `action.yml` is the only action manifest; it points at `packages/promat-action/dist/index.cjs`.

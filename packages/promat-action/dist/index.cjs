@@ -200274,4 +200274,3 @@ exports.renderBadgesMarkdown = renderBadgesMarkdown;
 exports.renderContributorsMarkdown = renderContributorsMarkdown;
 exports.renderLicenseMarkdown = renderLicenseMarkdown;
 exports.run = run;
-//# sourceMappingURL=index.cjs.map

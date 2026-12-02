@@ -12,26 +12,15 @@ Promat publishes immutable GitHub Action releases from `main`.
 
 ## Release Model
 
-- Public release surface: root `action.yml` (bundle in `packages/promat-action/dist`) and the reusable workflow `.github/workflows/promat.yml`
-- Public ref shape: immutable version tags such as `v0.2.2`
-- Toolchain baseline: Node 22.12+, with CI also covering Node 24. The action itself runs on `node24`
-- Workflow action dependencies are pinned by full commit SHA
-- Release commit contents include `packages/promat-action/dist`, `packages/promat-action/package.json`, and `packages/promat-action/CHANGELOG.md`
-- The old npm publish workflow is retired for v0
+- Public surface: the root `action.yml`, which runs `packages/promat-action/dist/index.cjs`, and the reusable workflow `.github/workflows/promat.yml`.
+- Every push to `main` runs `Release Action`. When the conventional commits since the last tag call for a new version, it commits the bumped `package.json`, `CHANGELOG.md` and bundle, tags that commit `v<version>`, and publishes a GitHub release with the changelog section as notes.
+- Consumers pin the release commit SHA. Tags are for reading, not for pinning.
+- Toolchain: Node 22.12+ locally; CI and the action run on Node 24. Workflow actions are pinned by full commit SHA.
 
 ## Maintainer Workflow
 
-1. Enable immutable releases in repository settings.
-2. Push releasable conventional commits to `main`.
-3. Let `Release Action` version `promat-action`, generate the changelog, build `dist`, create the release commit, tag it, and publish the immutable release.
-4. Publish the exact release commit SHA as the canonical action pin: update `Current Release` here and the pin in `.agents/skills/promat/references/integration.md`.
+1. Keep immutable releases enabled in repository settings.
+2. Merge conventional commits to `main`.
+3. After `Release Action` publishes, update `Current Release` here and the pin in `.agents/skills/promat/references/integration.md`.
 
-## Verification
-
-```sh
-gh release view v0.2.2
-gh release download v0.2.2 -p 'SHA256SUMS.txt' -p 'promat-action-v0.2.2.tgz' -D ./tmp/promat-release
-sha256sum -c ./tmp/promat-release/SHA256SUMS.txt
-```
-
-Package changelog: `packages/promat-action/CHANGELOG.md`.
+Check a release with `gh release view v<version>`. Package changelog: `packages/promat-action/CHANGELOG.md`.
