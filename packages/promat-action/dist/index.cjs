@@ -167159,435 +167159,323 @@ const ZodIssueCode = {
     custom: "custom",
 };
 
-class BadgeGenerationError extends Error {
-    status;
-    context;
-    constructor(status, message, context) {
-        super(message);
-        this.name = 'BadgeGenerationError';
-        this.status = status;
-        this.context = context;
-    }
-}
-
-const SUPPORTED_BADGE_STYLES = [
-    'flat',
-    'flat-square',
-    'plastic',
-    'for-the-badge',
-    'social',
-];
-
-const DEFAULT_BASE_URL = 'https://img.shields.io';
-const DEFAULT_THEME_PRESETS = {
-    dark: {
-        color: '111111',
-        labelColor: '050505',
-        logoColor: 'f5f5f5',
-    },
-    light: {
-        color: 'f5f5f5',
-        labelColor: 'e5e5e5',
-        logoColor: '111111',
-    },
+// src/errors.ts
+var BadgeGenerationError = class extends Error {
+	status;
+	context;
+	constructor(status, message, context) {
+		super(message);
+		this.name = "BadgeGenerationError";
+		this.status = status;
+		this.context = context;
+	}
 };
-const DEFAULT_BADGE_STYLE = 'flat';
-const DEFAULT_THEME = 'dark';
+// src/types.ts
+const SUPPORTED_BADGE_STYLES = [
+	"flat",
+	"flat-square",
+	"plastic",
+	"for-the-badge",
+	"social"
+];
+// src/config.ts
+const DEFAULT_BASE_URL = "https://img.shields.io";
+const DEFAULT_THEME_PRESETS = {
+	dark: {
+		color: "111111",
+		labelColor: "050505",
+		logoColor: "f5f5f5"
+	},
+	light: {
+		color: "f5f5f5",
+		labelColor: "e5e5e5",
+		logoColor: "111111"
+	}
+};
+const DEFAULT_THEME = "dark";
 function mergeThemePresets(overrides) {
-    if (!overrides) {
-        return { ...DEFAULT_THEME_PRESETS };
-    }
-    const merged = { ...DEFAULT_THEME_PRESETS, ...overrides };
-    if (!merged.dark || !merged.light) {
-        throw new BadgeGenerationError('CONFIGURATION_ERROR', "Theme presets must include both 'dark' and 'light' entries.");
-    }
-    return merged;
+	if (!overrides) return { ...DEFAULT_THEME_PRESETS };
+	const merged = {
+		...DEFAULT_THEME_PRESETS,
+		...overrides
+	};
+	if (!merged.dark || !merged.light) throw new BadgeGenerationError("CONFIGURATION_ERROR", "Theme presets must include both 'dark' and 'light' entries.");
+	return merged;
 }
 function resolveBaseUrl(overridden) {
-    if (!overridden) {
-        return DEFAULT_BASE_URL;
-    }
-    return overridden.replace(/\/$/, '') || DEFAULT_BASE_URL;
+	if (!overridden) return DEFAULT_BASE_URL;
+	return overridden.replace(/\/$/u, "") || "https://img.shields.io";
 }
 function resolveBadgeStyle(style) {
-    const resolved = style ?? DEFAULT_BADGE_STYLE;
-    if (!SUPPORTED_BADGE_STYLES.includes(resolved)) {
-        throw new BadgeGenerationError('INVALID_INPUT', `Unsupported badge style '${resolved}'.`);
-    }
-    return resolved;
+	const resolved = style ?? "flat";
+	if (!SUPPORTED_BADGE_STYLES.includes(resolved)) throw new BadgeGenerationError("INVALID_INPUT", `Unsupported badge style '${resolved}'.`);
+	return resolved;
 }
 function resolveTheme(theme, presets) {
-    if (!theme) {
-        return DEFAULT_THEME;
-    }
-    if (!presets[theme]) {
-        throw new BadgeGenerationError('CONFIGURATION_ERROR', `Unknown theme '${theme}' requested.`);
-    }
-    return theme;
+	if (!theme) return DEFAULT_THEME;
+	if (!presets[theme]) throw new BadgeGenerationError("CONFIGURATION_ERROR", `Unknown theme '${theme}' requested.`);
+	return theme;
 }
 function resolveConfig(overrides) {
-    const themePresets = mergeThemePresets(overrides?.themePresets);
-    const baseUrl = resolveBaseUrl(overrides?.baseUrl);
-    return { baseUrl, themePresets };
+	const themePresets = mergeThemePresets(overrides?.themePresets);
+	return {
+		baseUrl: resolveBaseUrl(overrides?.baseUrl),
+		themePresets
+	};
 }
-
+// src/validation.ts
 function parseWithZod(schema, value, status, context) {
-    const result = schema.safeParse(value);
-    if (result.success) {
-        return result.data;
-    }
-    const message = result.error.issues[0]?.message ?? 'Validation failed.';
-    throw new BadgeGenerationError(status, message, context);
+	const result = schema.safeParse(value);
+	if (result.success) return result.data;
+	throw new BadgeGenerationError(status, result.error.issues[0]?.message ?? "Validation failed.", context);
 }
-
-const badgePathSchema = string$2()
-    .trim()
-    .transform(value => value.replace(/^\/+/, ''))
-    .refine(value => value.length > 0, {
-    message: 'Badge path cannot be empty.',
-});
+// src/helpers.ts
+const badgePathSchema = string$2().trim().transform((value) => value.replace(/^\/+/u, "")).refine((value) => value.length > 0, { message: "Badge path cannot be empty." });
 function normalizePath(path) {
-    return parseWithZod(badgePathSchema, path, 'INVALID_INPUT');
+	return parseWithZod(badgePathSchema, path, "INVALID_INPUT");
 }
 function appendQueryParam(params, key, value) {
-    if (value === undefined) {
-        return;
-    }
-    params.set(key, value);
+	if (value === void 0) return;
+	params.set(key, value);
 }
 function extractContextOverrides(options) {
-    const overrides = {};
-    if (options.baseUrl !== undefined) {
-        overrides.baseUrl = options.baseUrl;
-    }
-    if (options.themePresets !== undefined) {
-        overrides.themePresets = options.themePresets;
-    }
-    return Object.keys(overrides).length > 0 ? overrides : undefined;
+	const overrides = {};
+	if (options.baseUrl !== void 0) overrides.baseUrl = options.baseUrl;
+	if (options.themePresets !== void 0) overrides.themePresets = options.themePresets;
+	return Object.keys(overrides).length > 0 ? overrides : void 0;
 }
 function composeWithResolved(options, resolved) {
-    const style = resolveBadgeStyle(options.style);
-    const theme = resolveTheme(options.theme, resolved.themePresets);
-    const preset = resolved.themePresets[theme];
-    if (!preset) {
-        throw new BadgeGenerationError('CONFIGURATION_ERROR', `Theme '${theme}' does not have a matching preset configured.`);
-    }
-    const path = normalizePath(options.path);
-    const params = new URLSearchParams();
-    params.set('style', style);
-    params.set('color', preset.color);
-    params.set('labelColor', preset.labelColor);
-    appendQueryParam(params, 'label', options.label);
-    appendQueryParam(params, 'message', options.message);
-    if (options.logo) {
-        params.set('logo', options.logo);
-        appendQueryParam(params, 'logoColor', preset.logoColor);
-    }
-    if (options.extraQuery) {
-        for (const [key, value] of Object.entries(options.extraQuery)) {
-            appendQueryParam(params, key, value);
-        }
-    }
-    return `${resolved.baseUrl}/${path}?${params.toString()}`;
+	const style = resolveBadgeStyle(options.style);
+	const theme = resolveTheme(options.theme, resolved.themePresets);
+	const preset = resolved.themePresets[theme];
+	if (!preset) throw new BadgeGenerationError("CONFIGURATION_ERROR", `Theme '${theme}' does not have a matching preset configured.`);
+	const path = normalizePath(options.path);
+	const params = new URLSearchParams();
+	params.set("style", style);
+	params.set("color", preset.color);
+	params.set("labelColor", preset.labelColor);
+	appendQueryParam(params, "label", options.label);
+	appendQueryParam(params, "message", options.message);
+	if (options.logo) {
+		params.set("logo", options.logo);
+		appendQueryParam(params, "logoColor", preset.logoColor);
+	}
+	if (options.extraQuery) for (const [key, value] of Object.entries(options.extraQuery)) appendQueryParam(params, key, value);
+	return `${resolved.baseUrl}/${path}?${params.toString()}`;
 }
 function createComposeOptions(options, style, theme) {
-    const composed = {
-        path: options.path,
-        style,
-        theme,
-    };
-    if (options.label !== undefined) {
-        composed.label = options.label;
-    }
-    if (options.message !== undefined) {
-        composed.message = options.message;
-    }
-    if (options.logo !== undefined) {
-        composed.logo = options.logo;
-    }
-    if (options.extraQuery !== undefined) {
-        composed.extraQuery = options.extraQuery;
-    }
-    if (options.baseUrl !== undefined) {
-        composed.baseUrl = options.baseUrl;
-    }
-    if (options.themePresets !== undefined) {
-        composed.themePresets = options.themePresets;
-    }
-    return composed;
+	const composed = {
+		path: options.path,
+		style,
+		theme
+	};
+	if (options.label !== void 0) composed.label = options.label;
+	if (options.message !== void 0) composed.message = options.message;
+	if (options.logo !== void 0) composed.logo = options.logo;
+	if (options.extraQuery !== void 0) composed.extraQuery = options.extraQuery;
+	if (options.baseUrl !== void 0) composed.baseUrl = options.baseUrl;
+	if (options.themePresets !== void 0) composed.themePresets = options.themePresets;
+	return composed;
 }
 function buildAsset(options) {
-    const resolvedConfig = resolveConfig(extractContextOverrides(options));
-    const style = resolveBadgeStyle(options.style);
-    const srcDark = composeWithResolved(createComposeOptions(options, style, 'dark'), resolvedConfig);
-    const srcLight = composeWithResolved(createComposeOptions(options, style, 'light'), resolvedConfig);
-    const baseTheme = resolveTheme(options.baseTheme, resolvedConfig.themePresets);
-    const src = baseTheme === 'dark'
-        ? srcDark
-        : baseTheme === 'light'
-            ? srcLight
-            : composeWithResolved(createComposeOptions(options, style, baseTheme), resolvedConfig);
-    return {
-        alt: options.alt,
-        href: options.href,
-        src,
-        srcDark,
-        srcLight,
-    };
+	const resolvedConfig = resolveConfig(extractContextOverrides(options));
+	const style = resolveBadgeStyle(options.style);
+	const srcDark = composeWithResolved(createComposeOptions(options, style, "dark"), resolvedConfig);
+	const srcLight = composeWithResolved(createComposeOptions(options, style, "light"), resolvedConfig);
+	const baseTheme = resolveTheme(options.baseTheme, resolvedConfig.themePresets);
+	let src;
+	if (baseTheme === "dark") src = srcDark;
+	else if (baseTheme === "light") src = srcLight;
+	else src = composeWithResolved(createComposeOptions(options, style, baseTheme), resolvedConfig);
+	return {
+		alt: options.alt,
+		href: options.href,
+		src,
+		srcDark,
+		srcLight
+	};
 }
-
-const staticSegmentSchema = string$2().transform(value => value.trim());
-const packageNameSchema = string$2()
-    .trim()
-    .refine(value => value.length > 0, {
-    message: 'Package name cannot be empty.',
-});
-const repositoryInputSchema = string$2()
-    .trim()
-    .refine(value => value.length > 0, {
-    message: 'Repository reference cannot be empty.',
-});
+// src/utils.ts
+const staticSegmentSchema = string$2().transform((value) => value.trim());
+const packageNameSchema = string$2().trim().refine((value) => value.length > 0, { message: "Package name cannot be empty." });
+const repositoryInputSchema = string$2().trim().refine((value) => value.length > 0, { message: "Repository reference cannot be empty." });
 function formatStaticSegment(value) {
-    const trimmed = parseWithZod(staticSegmentSchema, value, 'INVALID_INPUT');
-    return trimmed.replace(/-/g, '--').replace(/_/g, '__').replace(/\s/g, '%20');
+	return parseWithZod(staticSegmentSchema, value, "INVALID_INPUT").replaceAll("-", "--").replaceAll("_", "__").replaceAll(/\s/gu, "%20");
 }
 function getDarkColor(overrides) {
-    const { themePresets } = resolveConfig(overrides);
-    return themePresets.dark.color;
+	const { themePresets } = resolveConfig(overrides);
+	return themePresets.dark.color;
 }
 function buildStaticPath(label, message, overrides) {
-    const color = getDarkColor(overrides);
-    const safeLabel = formatStaticSegment(label);
-    const trimmedMessage = message?.trim() ?? '';
-    const safeMessage = trimmedMessage ? formatStaticSegment(trimmedMessage) : '%20';
-    return `badge/${safeLabel}-${safeMessage}-${color}`;
+	const color = getDarkColor(overrides);
+	const safeLabel = formatStaticSegment(label);
+	const trimmedMessage = message?.trim() ?? "";
+	return `badge/${safeLabel}-${trimmedMessage ? formatStaticSegment(trimmedMessage) : "%20"}-${color}`;
 }
 function normalizePackageName(packageName) {
-    return parseWithZod(packageNameSchema, packageName, 'INVALID_INPUT');
+	return parseWithZod(packageNameSchema, packageName, "INVALID_INPUT");
 }
 function encodePackagePath(packageName, context) {
-    const normalized = normalizePackageName(packageName);
-    if (normalized.startsWith('@')) {
-        const withoutAt = normalized.slice(1);
-        const segments = withoutAt.split('/');
-        const scopeValidation = string$2()
-            .refine(() => segments.length >= 2 && segments.every(segment => segment.length > 0), {
-            message: `Scoped package '${packageName}' must include both scope and name.`,
-        });
-        parseWithZod(scopeValidation, normalized, 'INVALID_INPUT', context);
-        const [scope, ...rest] = segments;
-        const encodedScope = encodeURIComponent(scope);
-        const encodedRest = rest.map(segment => encodeURIComponent(segment)).join('/');
-        return `%40${encodedScope}/${encodedRest}`;
-    }
-    return normalized
-        .split('/')
-        .map(segment => encodeURIComponent(segment))
-        .join('/');
+	const normalized = normalizePackageName(packageName);
+	if (normalized.startsWith("@")) {
+		const segments = normalized.slice(1).split("/");
+		parseWithZod(string$2().refine(() => segments.length >= 2 && segments.every((segment) => segment.length > 0), { message: `Scoped package '${packageName}' must include both scope and name.` }), normalized, "INVALID_INPUT", context);
+		const [scope, ...rest] = segments;
+		return `%40${encodeURIComponent(scope)}/${rest.map((segment) => encodeURIComponent(segment)).join("/")}`;
+	}
+	return normalized.split("/").map((segment) => encodeURIComponent(segment)).join("/");
 }
 function parseGithubRepository(input, context) {
-    const raw = parseWithZod(repositoryInputSchema, input, 'INVALID_INPUT', context);
-    let path = raw;
-    try {
-        if (raw.includes('://')) {
-            const url = new URL(raw);
-            path = url.pathname;
-        }
-    }
-    catch {
-    }
-    const sanitized = path.replace(/^\/+/, '').replace(/\.git$/, '');
-    const [owner, name] = sanitized.split('/');
-    const ownerSchema = string$2().refine(value => value.length > 0, {
-        message: `Could not parse GitHub repository from '${input}'.`,
-    });
-    const nameSchema = ownerSchema;
-    const ownerValue = parseWithZod(ownerSchema, owner ?? '', 'INVALID_INPUT', context);
-    const nameValue = parseWithZod(nameSchema, name ?? '', 'INVALID_INPUT', context);
-    return { owner: ownerValue, name: nameValue };
+	const raw = parseWithZod(repositoryInputSchema, input, "INVALID_INPUT", context);
+	let path = raw;
+	try {
+		if (raw.includes("://")) path = new URL(raw).pathname;
+	} catch {}
+	const [owner, name] = path.replace(/^\/+/u, "").replace(/\.git$/u, "").split("/");
+	const ownerSchema = string$2().refine((value) => value.length > 0, { message: `Could not parse GitHub repository from '${input}'.` });
+	const nameSchema = ownerSchema;
+	return {
+		owner: parseWithZod(ownerSchema, owner ?? "", "INVALID_INPUT", context),
+		name: parseWithZod(nameSchema, name ?? "", "INVALID_INPUT", context)
+	};
 }
 function buildTechHrefFallback(name) {
-    const query = encodeURIComponent(`${name} docs`);
-    return `https://www.google.com/search?q=${query}`;
+	return `https://www.google.com/search?q=${encodeURIComponent(`${name} docs`)}`;
 }
 function applyVariantContext(context, variant) {
-    if (!context) {
-        return { variant };
-    }
-    if (context.variant) {
-        return context;
-    }
-    return { ...context, variant };
+	if (!context) return { variant };
+	if (context.variant) return context;
+	return {
+		...context,
+		variant
+	};
 }
-
+// src/variants/github-license.ts
 function resolveAlt$2(repository, provided) {
-    if (provided) {
-        return provided;
-    }
-    return `License information for ${repository}`;
+	if (provided) return provided;
+	return `License information for ${repository}`;
 }
 function resolveHref$3(owner, name, provided) {
-    if (provided) {
-        return provided;
-    }
-    return `https://github.com/${owner}/${name}/blob/HEAD/LICENSE`;
+	if (provided) return provided;
+	return `https://github.com/${owner}/${name}/blob/HEAD/LICENSE`;
 }
 function buildGithubLicenseBadge(options) {
-    const { repository } = options;
-    const context = applyVariantContext(options.context, 'github-license');
-    const trimmed = repository.trim();
-    if (!trimmed) {
-        throw new BadgeGenerationError('INVALID_INPUT', 'A repository identifier is required to build a GitHub license badge.', context);
-    }
-    const repo = parseGithubRepository(trimmed, context);
-    const path = `github/license/${repo.owner}/${repo.name}`;
-    const alt = resolveAlt$2(`${repo.owner}/${repo.name}`, options.alt);
-    const href = resolveHref$3(repo.owner, repo.name, options.href);
-    return buildAsset({
-        path,
-        alt,
-        href,
-        label: options.label ?? 'license',
-        logo: options.logo ?? 'github',
-        ...(options.message !== undefined ? { message: options.message } : {}),
-        ...(options.style !== undefined ? { style: options.style } : {}),
-        ...(options.baseTheme !== undefined ? { baseTheme: options.baseTheme } : {}),
-        ...(options.extraQuery !== undefined ? { extraQuery: options.extraQuery } : {}),
-        ...(options.baseUrl !== undefined ? { baseUrl: options.baseUrl } : {}),
-        ...(options.themePresets !== undefined ? { themePresets: options.themePresets } : {}),
-    });
+	const { repository } = options;
+	const context = applyVariantContext(options.context, "github-license");
+	const trimmed = repository.trim();
+	if (!trimmed) throw new BadgeGenerationError("INVALID_INPUT", "A repository identifier is required to build a GitHub license badge.", context);
+	const repo = parseGithubRepository(trimmed, context);
+	return buildAsset({
+		path: `github/license/${repo.owner}/${repo.name}`,
+		alt: resolveAlt$2(`${repo.owner}/${repo.name}`, options.alt),
+		href: resolveHref$3(repo.owner, repo.name, options.href),
+		label: options.label ?? "license",
+		logo: options.logo ?? "github",
+		...options.message === void 0 ? {} : { message: options.message },
+		...options.style === void 0 ? {} : { style: options.style },
+		...options.baseTheme === void 0 ? {} : { baseTheme: options.baseTheme },
+		...options.extraQuery === void 0 ? {} : { extraQuery: options.extraQuery },
+		...options.baseUrl === void 0 ? {} : { baseUrl: options.baseUrl },
+		...options.themePresets === void 0 ? {} : { themePresets: options.themePresets }
+	});
 }
-
-const DEFAULT_PERIOD_MAP = {
-    year: 'npm/dy',
-};
+// src/variants/npm-downloads.ts
+const DEFAULT_PERIOD_MAP = { year: "npm/dy" };
 function resolvePeriodPath(period, context) {
-    if (Object.hasOwn(DEFAULT_PERIOD_MAP, period)) {
-        return DEFAULT_PERIOD_MAP[period];
-    }
-    throw new BadgeGenerationError('UNSUPPORTED_VARIANT', `Unsupported npm downloads period '${period}'.`, applyVariantContext(context, 'npm-downloads'));
+	if (Object.hasOwn(DEFAULT_PERIOD_MAP, period)) return DEFAULT_PERIOD_MAP[period];
+	throw new BadgeGenerationError("UNSUPPORTED_VARIANT", `Unsupported npm downloads period '${period}'.`, applyVariantContext(context, "npm-downloads"));
 }
 function resolveAltText(packageName, period, provided) {
-    if (provided) {
-        return provided;
-    }
-    const periodValue = period.toString();
-    const humanPeriod = periodValue === 'year' ? 'Yearly' : periodValue.charAt(0).toUpperCase() + periodValue.slice(1);
-    return `${humanPeriod} npm downloads for the ${normalizePackageName(packageName)} library`;
+	if (provided) return provided;
+	const periodValue = period.toString();
+	return `${periodValue === "year" ? "Yearly" : periodValue.charAt(0).toUpperCase() + periodValue.slice(1)} npm downloads for the ${normalizePackageName(packageName)} library`;
 }
 function resolveHref$2(packageName, provided) {
-    if (provided) {
-        return provided;
-    }
-    return `https://www.npmjs.com/package/${normalizePackageName(packageName)}`;
+	if (provided) return provided;
+	return `https://www.npmjs.com/package/${normalizePackageName(packageName)}`;
 }
 function buildNpmDownloadsBadge(options) {
-    const { packageName } = options;
-    const context = applyVariantContext(options.context, 'npm-downloads');
-    const normalizedPackage = normalizePackageName(packageName);
-    const period = options.period ?? 'year';
-    const periodPath = resolvePeriodPath(period, context);
-    const encodedPackagePath = encodePackagePath(normalizedPackage, context);
-    const path = `${periodPath}/${encodedPackagePath}`;
-    const alt = resolveAltText(normalizedPackage, period, options.alt);
-    const href = resolveHref$2(normalizedPackage, options.href);
-    return buildAsset({
-        path,
-        alt,
-        href,
-        ...(options.label !== undefined ? { label: options.label } : {}),
-        ...(options.message !== undefined ? { message: options.message } : {}),
-        ...(options.logo !== undefined ? { logo: options.logo } : {}),
-        ...(options.style !== undefined ? { style: options.style } : {}),
-        ...(options.baseTheme !== undefined ? { baseTheme: options.baseTheme } : {}),
-        ...(options.extraQuery !== undefined ? { extraQuery: options.extraQuery } : {}),
-        ...(options.baseUrl !== undefined ? { baseUrl: options.baseUrl } : {}),
-        ...(options.themePresets !== undefined ? { themePresets: options.themePresets } : {}),
-    });
+	const { packageName } = options;
+	const context = applyVariantContext(options.context, "npm-downloads");
+	const normalizedPackage = normalizePackageName(packageName);
+	const period = options.period ?? "year";
+	return buildAsset({
+		path: `${resolvePeriodPath(period, context)}/${encodePackagePath(normalizedPackage, context)}`,
+		alt: resolveAltText(normalizedPackage, period, options.alt),
+		href: resolveHref$2(normalizedPackage, options.href),
+		...options.label === void 0 ? {} : { label: options.label },
+		...options.message === void 0 ? {} : { message: options.message },
+		...options.logo === void 0 ? {} : { logo: options.logo },
+		...options.style === void 0 ? {} : { style: options.style },
+		...options.baseTheme === void 0 ? {} : { baseTheme: options.baseTheme },
+		...options.extraQuery === void 0 ? {} : { extraQuery: options.extraQuery },
+		...options.baseUrl === void 0 ? {} : { baseUrl: options.baseUrl },
+		...options.themePresets === void 0 ? {} : { themePresets: options.themePresets }
+	});
 }
-
+// src/variants/static.ts
 function resolveAlt$1(label, message, provided) {
-    if (provided) {
-        return provided;
-    }
-    return message ? `${label}: ${message}` : `${label} badge`;
+	if (provided) return provided;
+	return message ? `${label}: ${message}` : `${label} badge`;
 }
 function resolveHref$1(provided) {
-    const trimmed = provided?.trim();
-    if (!trimmed) {
-        return '#';
-    }
-    return trimmed;
+	const trimmed = provided?.trim();
+	if (!trimmed) return "#";
+	return trimmed;
 }
 function buildStaticBadge(options) {
-    const context = applyVariantContext(options.context, 'static');
-    const trimmedLabel = options.label?.trim();
-    if (!trimmedLabel) {
-        throw new BadgeGenerationError('INVALID_INPUT', 'A static badge requires a non-empty label.', context);
-    }
-    const trimmedMessage = options.message?.trim();
-    const themeOverrides = options.themePresets ? { themePresets: options.themePresets } : undefined;
-    const path = buildStaticPath(trimmedLabel, trimmedMessage, themeOverrides);
-    const alt = resolveAlt$1(trimmedLabel, trimmedMessage, options.alt);
-    const href = resolveHref$1(options.href);
-    return buildAsset({
-        path,
-        alt,
-        href,
-        label: trimmedLabel,
-        ...(trimmedMessage ? { message: trimmedMessage } : {}),
-        ...(options.logo !== undefined ? { logo: options.logo } : {}),
-        ...(options.style !== undefined ? { style: options.style } : {}),
-        ...(options.baseTheme !== undefined ? { baseTheme: options.baseTheme } : {}),
-        ...(options.extraQuery !== undefined ? { extraQuery: options.extraQuery } : {}),
-        ...(options.baseUrl !== undefined ? { baseUrl: options.baseUrl } : {}),
-        ...(options.themePresets !== undefined ? { themePresets: options.themePresets } : {}),
-    });
+	const context = applyVariantContext(options.context, "static");
+	const trimmedLabel = options.label?.trim();
+	if (!trimmedLabel) throw new BadgeGenerationError("INVALID_INPUT", "A static badge requires a non-empty label.", context);
+	const trimmedMessage = options.message?.trim();
+	return buildAsset({
+		path: buildStaticPath(trimmedLabel, trimmedMessage, options.themePresets ? { themePresets: options.themePresets } : void 0),
+		alt: resolveAlt$1(trimmedLabel, trimmedMessage, options.alt),
+		href: resolveHref$1(options.href),
+		label: trimmedLabel,
+		...trimmedMessage ? { message: trimmedMessage } : {},
+		...options.logo === void 0 ? {} : { logo: options.logo },
+		...options.style === void 0 ? {} : { style: options.style },
+		...options.baseTheme === void 0 ? {} : { baseTheme: options.baseTheme },
+		...options.extraQuery === void 0 ? {} : { extraQuery: options.extraQuery },
+		...options.baseUrl === void 0 ? {} : { baseUrl: options.baseUrl },
+		...options.themePresets === void 0 ? {} : { themePresets: options.themePresets }
+	});
 }
-
+// src/variants/tech-stack.ts
 function resolveAlt(name, provided) {
-    if (provided) {
-        return provided;
-    }
-    return `${name} in the tech stack`;
+	if (provided) return provided;
+	return `${name} in the tech stack`;
 }
 function resolveHref(name, provided) {
-    if (provided) {
-        return provided;
-    }
-    return buildTechHrefFallback(name);
+	if (provided) return provided;
+	return buildTechHrefFallback(name);
 }
 function buildTechStackBadge(options) {
-    const trimmedName = options.name?.trim();
-    if (!trimmedName) {
-        throw new BadgeGenerationError('INVALID_INPUT', 'Each tech stack badge requires a technology name.', applyVariantContext(options.context, 'tech-stack'));
-    }
-    const label = options.label ?? 'stack';
-    const message = options.message ?? trimmedName;
-    const themeOverrides = options.themePresets ? { themePresets: options.themePresets } : undefined;
-    const path = buildStaticPath(label, message, themeOverrides);
-    const alt = resolveAlt(trimmedName, options.alt);
-    const href = resolveHref(trimmedName, options.href);
-    return buildAsset({
-        path,
-        alt,
-        href,
-        label,
-        message,
-        ...(options.logo !== undefined ? { logo: options.logo } : {}),
-        ...(options.style !== undefined ? { style: options.style } : {}),
-        ...(options.baseTheme !== undefined ? { baseTheme: options.baseTheme } : {}),
-        ...(options.extraQuery !== undefined ? { extraQuery: options.extraQuery } : {}),
-        ...(options.baseUrl !== undefined ? { baseUrl: options.baseUrl } : {}),
-        ...(options.themePresets !== undefined ? { themePresets: options.themePresets } : {}),
-    });
+	const trimmedName = options.name?.trim();
+	if (!trimmedName) throw new BadgeGenerationError("INVALID_INPUT", "Each tech stack badge requires a technology name.", applyVariantContext(options.context, "tech-stack"));
+	const label = options.label ?? "stack";
+	const message = options.message ?? trimmedName;
+	return buildAsset({
+		path: buildStaticPath(label, message, options.themePresets ? { themePresets: options.themePresets } : void 0),
+		alt: resolveAlt(trimmedName, options.alt),
+		href: resolveHref(trimmedName, options.href),
+		label,
+		message,
+		...options.logo === void 0 ? {} : { logo: options.logo },
+		...options.style === void 0 ? {} : { style: options.style },
+		...options.baseTheme === void 0 ? {} : { baseTheme: options.baseTheme },
+		...options.extraQuery === void 0 ? {} : { extraQuery: options.extraQuery },
+		...options.baseUrl === void 0 ? {} : { baseUrl: options.baseUrl },
+		...options.themePresets === void 0 ? {} : { themePresets: options.themePresets }
+	});
 }
-
+// src/variants/available-variants-map.ts
 const availableVariantsMap = {
-    'github-license': buildGithubLicenseBadge,
-    'npm-downloads': buildNpmDownloadsBadge,
-    static: buildStaticBadge,
-    'tech-stack': buildTechStackBadge,
+	"github-license": buildGithubLicenseBadge,
+	"npm-downloads": buildNpmDownloadsBadge,
+	static: buildStaticBadge,
+	"tech-stack": buildTechStackBadge
 };
 
 var n=function(t,s,r,e){var u;s[0]=0;for(var h=1;h<s.length;h++){var p=s[h++],a=s[h]?(s[0]|=p?1:2,r[s[h++]]):s[++h];3===p?e[0]=a:4===p?e[1]=Object.assign(e[1]||{},a):5===p?(e[1]=e[1]||{})[s[++h]]=a:6===p?e[1][s[++h]]+=a+"":p?(u=t.apply(a,n(t,a,r,["",null])),e.push(u),a[0]?s[0]|=2:(s[h-2]=0,s[h]=u)):e.push(a);}return e},t=new Map;function htm(s){var r=t.get(this);return r||(r=new Map,t.set(this,r)),(r=n(this,r.get(s)||(r.set(s,r=function(n){for(var t,s,r=1,e="",u="",h=[0],p=function(n){1===r&&(n||(e=e.replace(/^\s*\n\s*|\s*\n\s*$/g,"")))?h.push(0,n,e):3===r&&(n||e)?(h.push(3,n,e),r=2):2===r&&"..."===e&&n?h.push(4,n,0):2===r&&e&&!n?h.push(5,0,true,e):r>=5&&((e||!n&&5===r)&&(h.push(r,0,e,s),r=6),n&&(h.push(r,n,0,s),r=6)),e="";},a=0;a<n.length;a++){a&&(1===r&&p(),p(a));for(var l=0;l<n[a].length;l++)t=n[a][l],1===r?"<"===t?(p(),h=[h],r=3):e+=t:4===r?"--"===e&&">"===t?(r=1,e=""):e=t+e[0]:u?t===u?u="":e+=t:'"'===t||"'"===t?u=t:">"===t?(p(),r=1):r&&("="===t?(r=5,s=e,e=""):"/"===t&&(r<5||">"===n[a][l+1])?(p(),3===r&&(h=h[0]),r=h,(h=h[0]).push(2,0,r),r=0):" "===t||"\t"===t||"\n"===t||"\r"===t?(p(),r=2):e+=t),3===r&&"!--"===e&&(r=4,h=h[0]);}return p(),h}(s)),r),arguments,[])).length>1?r:r[0]}
