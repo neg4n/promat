@@ -63,7 +63,6 @@
   },
   "pnpm": {
     "overrides": {
-      "@igorklepacki/github-badges>zod": "^4.6.6",
       "@actions/glob>minimatch": "^11.0.9",
       "archiver-utils>glob": "^14.0.7",
       "remark-rehype-github-markdown-theme-aware-assets>zod": "^4.6.6"
