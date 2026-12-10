@@ -3,7 +3,9 @@ import { remarkPromat } from './remark-promat'
 
 export { html, remarkPromat }
 export type {
+  PromatDslSectionSpec,
   PromatRemarkOptions,
+  PromatScriptSectionSpec,
   PromatSectionContent,
   PromatSectionContext,
   PromatSectionHandler,

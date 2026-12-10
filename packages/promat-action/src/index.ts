@@ -18,7 +18,7 @@ import {
   buildStaticBadge,
   buildTechStackBadge,
 } from '@igorklepacki/github-badges'
-import type { PromatSectionContext, PromatSectionSpec } from '@promat/core'
+import type { PromatDslSectionSpec, PromatSectionContext, PromatSectionSpec } from '@promat/core'
 import { remarkPromat } from '@promat/core'
 import {
   makeSpecKey,
@@ -31,7 +31,9 @@ import remarkParse from 'remark-parse'
 import { renderAssets } from 'remark-rehype-github-markdown-theme-aware-assets'
 import remarkStringify from 'remark-stringify'
 import { unified } from 'unified'
+import { type GitSnapshot, readGitSnapshot } from './git-snapshot'
 import { bumpCopyrightYears, DEFAULT_LICENSE_FILES } from './license-files'
+import { renderScriptMarkdown } from './script-section'
 import {
   type RenderEnvironment,
   renderContributorsMarkdown,
@@ -39,7 +41,13 @@ import {
   SectionRenderError,
 } from './sections'
 
+export type { CommitSha, GitSnapshot, GitTag } from './git-snapshot'
+export { isCommitSha, parseTagRefs, readGitSnapshot } from './git-snapshot'
 export { bumpCopyrightYears, DEFAULT_LICENSE_FILES } from './license-files'
+export type { ScriptFailure, ScriptLimits, ScriptOutcome } from './script-engine'
+export { evaluateScript, SCRIPT_LIMITS } from './script-engine'
+export type { ScriptContextV1 } from './script-section'
+export { toScriptContextV1 } from './script-section'
 export type { RenderEnvironment } from './sections'
 export { formatYearRange, renderContributorsMarkdown, renderLicenseMarkdown } from './sections'
 
@@ -92,7 +100,7 @@ const MAX_RECORDED_HASHES = 20
 const DEFAULT_README = 'README.md'
 const DEFAULT_COMMIT_MESSAGE = 'chore: refresh promat-managed content [skip ci]'
 
-type SpecEntry = PromatSectionSpec['entries'][number]
+type SpecEntry = PromatDslSectionSpec['entries'][number]
 type BadgeVariant = Extract<keyof typeof availableVariantsMap, string>
 type BadgeVariantOptions = Parameters<(typeof availableVariantsMap)[BadgeVariant]>[0]
 type BadgeContext = NonNullable<
@@ -104,6 +112,14 @@ const BADGE_VARIANTS = new Set(Object.keys(availableVariantsMap) as BadgeVariant
 const noop = (): void => undefined
 
 const promatError = (message: string): Error => new Error(`Promat action error: ${message}`)
+
+const once = <T>(load: () => Promise<T>): (() => Promise<T>) => {
+  let loaded: Promise<T> | undefined
+  return () => {
+    loaded ??= load()
+    return loaded
+  }
+}
 
 const hashContent = (value: string): string => {
   return crypto.createHash('sha256').update(value).digest('hex')
@@ -278,7 +294,7 @@ const renderThemedBadges = (badges: ReadonlyArray<ThemedBadge>): string =>
   )
 
 export const renderBadgesMarkdown = (
-  spec: PromatSectionSpec,
+  spec: PromatDslSectionSpec,
   reportMessage: (message: string) => void = noop
 ): string => {
   const configEntry = spec.entries.find(entry => entry.kind === 'config')
@@ -542,13 +558,13 @@ export const evaluatePromatFile = (args: {
   }
 }
 
-const SUPPORTED_SECTION_TYPES = ['badges', 'contributors', 'license'] as const
+const SUPPORTED_SECTION_TYPES = ['badges', 'contributors', 'license', 'script'] as const
 
-const renderSectionBody = (
+const renderSectionBody = async (
   spec: PromatSectionSpec,
   environment: RenderEnvironment,
   reportMessage: (message: string) => void
-): string => {
+): Promise<string> => {
   switch (spec.sectionType) {
     case 'badges': {
       const markdown = renderBadgesMarkdown(spec, reportMessage)
@@ -559,10 +575,13 @@ const renderSectionBody = (
     }
     case 'contributors':
     case 'license':
+    case 'script':
       try {
-        return spec.sectionType === 'contributors'
-          ? renderContributorsMarkdown(spec, environment)
-          : renderLicenseMarkdown(spec, environment)
+        return spec.sectionType === 'script'
+          ? await renderScriptMarkdown(spec, environment)
+          : spec.sectionType === 'contributors'
+            ? renderContributorsMarkdown(spec, environment)
+            : renderLicenseMarkdown(spec, environment)
       } catch (error) {
         if (error instanceof SectionRenderError) {
           throw promatError(`${spec.sectionType} section "${spec.sectionId}" ${error.message}`)
@@ -575,13 +594,13 @@ const renderSectionBody = (
         `section type "${spec.sectionType}" is not supported yet. Supported types: ${SUPPORTED_SECTION_TYPES.join(', ')}.`
       )
     default: {
-      const _exhaustive: never = spec.sectionType
+      const _exhaustive: never = spec
       return _exhaustive
     }
   }
 }
 
-const renderSection = (
+const renderSection = async (
   context: PromatSectionContext,
   environment: RenderEnvironment,
   reportMessage: (message: string) => void
@@ -600,7 +619,7 @@ const renderSection = (
     )
   }
 
-  return context.replace(renderSectionBody(spec, environment, reportMessage))
+  return context.replace(await renderSectionBody(spec, environment, reportMessage))
 }
 
 export type GenerateOptions = Readonly<{
@@ -608,6 +627,8 @@ export type GenerateOptions = Readonly<{
   /** Defaults to the current UTC year. */
   year?: number
   repository?: string
+  /** Git data for script sections; without it a script section fails. */
+  readGit?: () => Promise<GitSnapshot>
 }>
 
 export const generateMarkdown = async (
@@ -618,6 +639,7 @@ export const generateMarkdown = async (
   const environment: RenderEnvironment = {
     year: options.year ?? new Date().getUTCFullYear(),
     ...(options.repository ? { repository: options.repository } : {}),
+    ...(options.readGit ? { readGit: options.readGit } : {}),
   }
   const file = await unified()
     .use(remarkParse)
@@ -753,7 +775,7 @@ export const run = async (): Promise<void> => {
   // would write whole files over a newer base and revert anything pushed in between.
   const workspaceRoot = process.env['GITHUB_WORKSPACE'] ?? process.cwd()
   const branchName = `promat-action/update-${Date.now()}`
-  await execGit(['fetch', 'origin', baseBranch], workspaceRoot)
+  await execGit(['fetch', '--tags', 'origin', baseBranch], workspaceRoot)
   await execGit(['checkout', '-B', branchName, `origin/${baseBranch}`], workspaceRoot)
 
   const readmePaths = await resolvePaths(readmeInput)
@@ -782,6 +804,7 @@ export const run = async (): Promise<void> => {
       files: {},
     } satisfies Manifest)
 
+  const readGit = once(() => readGitSnapshot(workspaceRoot))
   const persistedFiles: Record<string, FileManifest> = { ...cachedManifest.files }
   let hasDiff = false
   const updatedFiles: Array<{ filePath: string; relativePath: string; content: string }> = []
@@ -793,6 +816,7 @@ export const run = async (): Promise<void> => {
       onMessage: message => core.warning(`${relativePath}: ${message}`),
       repository: repoSlug,
       year,
+      readGit,
     })
 
     const evaluation = evaluatePromatFile({

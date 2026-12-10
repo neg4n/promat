@@ -1,4 +1,5 @@
-import type { PromatSectionSpec } from '@promat/core'
+import type { PromatDslSectionSpec } from '@promat/core'
+import type { GitSnapshot } from './git-snapshot'
 
 /** Values Promat supplies from the run itself rather than from the spec. */
 export type RenderEnvironment = Readonly<{
@@ -6,13 +7,15 @@ export type RenderEnvironment = Readonly<{
   repository?: string
   /** Calendar year used as the end of copyright ranges. */
   year: number
+  /** Git data for script sections. Called only when a script section is rendered. */
+  readGit?: () => Promise<GitSnapshot>
 }>
 
 type Params = Readonly<Record<string, string>>
 
 export class SectionRenderError extends Error {}
 
-const configParams = (spec: PromatSectionSpec): Params =>
+const configParams = (spec: PromatDslSectionSpec): Params =>
   spec.entries.find(entry => entry.kind === 'config')?.params ?? {}
 
 const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
@@ -52,7 +55,7 @@ const positiveInteger = (params: Params, key: string): number | undefined => {
  * contrib.rocks defaults: up to 100 avatars, 12 per row, anonymous contributors hidden.
  */
 export const renderContributorsMarkdown = (
-  spec: PromatSectionSpec,
+  spec: PromatDslSectionSpec,
   environment: RenderEnvironment
 ): string => {
   const params = configParams(spec)
@@ -83,7 +86,7 @@ export const formatYearRange = (since: number | undefined, year: number): string
 
 /** Renders a one-line license notice whose copyright range ends at the current year. */
 export const renderLicenseMarkdown = (
-  spec: PromatSectionSpec,
+  spec: PromatDslSectionSpec,
   environment: RenderEnvironment
 ): string => {
   const params = configParams(spec)
