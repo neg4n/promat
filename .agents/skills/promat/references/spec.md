@@ -2,7 +2,7 @@
 
 Promat DSL is a small, line‑based language embedded in GitHub Markdown. You use it to declare what promat should generate in specific README sections. Promat reads the DSL and replaces the matching content region.
 
-In v0, `promat-action` generates **`badges`**, **`contributors`** and **`license`** sections. `install` and `related-projects` are reserved (see §4.4).
+In v0, `promat-action` generates **`badges`**, **`contributors`**, **`license`** and **`script`** sections. `install` and `related-projects` are reserved (see §4.5).
 
 ---
 
@@ -22,7 +22,8 @@ Each promat‑managed section has:
 ```
 
 - The header is the first line of the comment; DSL starts on the next line. DSL on the header line is not read.
-- `<section-type>`: `badges` | `contributors` | `license` (generated in v0) | `install` | `related-projects` (reserved).
+- `<section-type>`: `badges` | `contributors` | `license` | `script` (generated in v0) | `install` | `related-projects` (reserved).
+- A `script` spec holds JavaScript instead of DSL lines; §2 and §3 do not apply to it (see §4.4).
 - `<section-id>`: identifier used to pair spec and region. Use `[A-Za-z0-9_-]+`.
 - `dynamic=true|false` (default `false`): informational in v0. Every section is regenerated on every run; the flag is recorded and logged only.
 - All tokens are case‑sensitive. A header with an unknown type or a `dynamic` value other than `true`/`false` is not a promat comment at all.
@@ -235,7 +236,49 @@ config|license=MIT|holder="Jane Doe"|since=2025
 
 License files need no Promat comments. `promat-action` separately extends the last year or year range on each `Copyright` line of `LICENSE`, `LICENCE` and `COPYING` files to the current year (`2025` → `2025-2026`). Lines without a year, lines already current, and the Free Software Foundation notice inside GPL texts are left alone.
 
-### 4.4 Reserved section types
+### 4.4 `script`
+
+Renders the Markdown returned by your own JavaScript. The spec body is an ES module whose default export receives a frozen context and returns a string:
+
+```md
+<!-- promat:spec:script latest
+export default ({ git, codeBlock }) => {
+  const release = git.latestRelease
+  if (!release) throw new Error('no vX.Y.Z tag is reachable from the base branch')
+  return `Latest release: **${release.name}** (\`${release.sha.slice(0, 7)}\`, ${release.date.slice(0, 10)})`
+}
+-->
+<!-- promat:begin:script latest -->
+<!-- promat:end:script latest -->
+```
+
+**Context (API 1)**
+
+| Field | Value |
+| --- | --- |
+| `api` | `1` |
+| `repository` | `"owner/repo"` of the repository being processed, or `null` |
+| `year` | the current UTC year, as `license` sections use |
+| `git.tags` | every tag reachable from the base branch: releases first, highest version first, then the rest by name |
+| `git.latestRelease` | the first tag in `git.tags` with a `version`, or `null` |
+| `codeBlock(lang, text)` | returns a fenced code block: trims the newlines around `text` and uses a fence longer than any backtick run in it |
+
+Each tag is `{ name, sha, date, version }`: `sha` is the commit the tag points at (annotated tags are peeled), `date` is the tag or commit date as ISO 8601 UTC (`2026-12-10T01:31:54Z`), and `version` is `[major, minor, patch]` for `vX.Y.Z` and `X.Y.Z` names, `null` otherwise (pre-releases included). Fields are only ever added; a breaking change will be API 2, chosen in the spec header.
+
+**Rules**
+
+- The module must `export default` a function. It runs once, synchronously, and must return a string. A returned Promise, top-level `await`, or any other value fails the run.
+- No line of the script may start with a code fence (three or more backticks or tildes, after at most three spaces); build fences with `codeBlock`. `-->` ends the comment, so write `i-- > 0` or `'--' + '>'`.
+- The output may not contain a `<!-- promat:` comment. CRLF line endings become LF. Like every section, the output is normalized by the Markdown serializer.
+- Nothing but the ECMAScript built-ins exists: no `process`, `require`, `fetch`, `console`, timers, `WeakRef` or modules. `import` fails.
+- Limits: a 32 KiB script, a step budget (about 10^8 simple loop iterations), 5 s of wall time, 32 MiB of memory, 256 KiB of stack and 64 KiB of output.
+- Script sections need the repository's full history and tags (`fetch-depth: 0`, as the reusable workflow checks out). A shallow clone fails the run.
+
+**Determinism.** The output must depend only on the context, or every run would open a new PR. `Date.now()`, `new Date()` and `Date()` without arguments, and `Math.random()` throw. Dates are UTC: `new Date(2026, 0, 1)` is midnight UTC, local getters such as `getHours()` return UTC values, `toString()` prints `GMT+0000`, and date strings without a zone are read as UTC.
+
+**Churn.** A script whose output changes with every release, such as the latest release commit, gets an update PR after every release. That is intended. Keep the output to facts that change when you want a PR.
+
+### 4.5 Reserved section types
 
 `install` and `related-projects` are parsed but not generated in v0. `promat-action` fails the whole run if a file contains a region of one of these types. The planned keys are listed for reference only.
 
@@ -253,10 +296,12 @@ License files need no Promat comments. `promat-action` separately extends the la
 
 ## 5. Validation and errors
 
-- Hard failures (the run stops): a spec error in a section, a region without a spec, a reserved section type, a badges section that renders no badges, or a `contributors` or `license` section with a missing or invalid key.
+- Hard failures (the run stops): a spec error in a section, a region without a spec, a reserved section type, a badges section that renders no badges, a `contributors` or `license` section with a missing or invalid key, or a `script` section that throws, has a syntax error, returns no string, emits a `<!-- promat:` comment, exceeds a limit, or runs in a shallow clone.
 - Soft failures (warning, badge dropped): an unknown badge type, or invalid badge options such as an unsupported `style` or `period`, or a missing required key.
 - `spec-lex` errors: an unterminated quote, an invalid escape, or an unexpected character.
 - `spec-parse` errors: a missing `|key=value`, a missing `=`, or unquoted spaces in a value.
+- `spec-script` errors: an empty script, a script over 32 KiB, or a line that starts with a code fence.
+- A script failure names the section and, when known, the script line: `script section "latest" threw at line 4: TypeError: cannot read property 'name' of null`.
 
 ## 6. Practical tips
 
