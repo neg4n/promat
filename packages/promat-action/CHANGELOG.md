@@ -1,3 +1,17 @@
+## 0.3.1 (2026-12-10)
+
+### 🚀 Features
+
+- **action:** script sections rendered in a QuickJS sandbox ([61441b2](https://github.com/neg4n/promat/commit/61441b2))
+
+### 🩹 Fixes
+
+- **action:** glob with node:fs instead of @actions/glob ([7d11033](https://github.com/neg4n/promat/commit/7d11033))
+
+### ❤️ Thank You
+
+- Igor Klepacki @neg4n
+
 ## 0.3.0 (2026-12-10)
 
 ### 🚀 Features
