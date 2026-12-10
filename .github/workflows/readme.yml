@@ -1,17 +1,27 @@
 name: Refresh README
 
 # Dogfoods the reusable Promat workflow from this repository's own commit.
+# Runs after every Release Action run on main (a new tag moves the pinned release in the READMEs),
+# weekly, and by hand. `workflow_run` fires even though the release was pushed with GITHUB_TOKEN.
 
 on:
+  workflow_run:
+    workflows: [Release Action]
+    types: [completed]
+    branches: [main]
+  schedule: [{ cron: '0 6 * * 1' }]
   workflow_dispatch:
 
 permissions: {}
 
 jobs:
   promat:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     permissions:
       contents: write
       pull-requests: write
     uses: ./.github/workflows/promat.yml
     with:
-      readme: README.md
+      readme: |
+        README.md
+        packages/promat-action/README.md
