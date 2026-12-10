@@ -1,5 +1,6 @@
 import type { PromatDslSectionSpec } from '@promat/core'
 import type { GitSnapshot } from './git-snapshot'
+import { hasCopyrightHolder, localLinkPath } from './license-files'
 
 /** Values Promat supplies from the run itself rather than from the spec. */
 export type RenderEnvironment = Readonly<{
@@ -9,6 +10,11 @@ export type RenderEnvironment = Readonly<{
   year: number
   /** Git data for script sections. Called only when a script section is rendered. */
   readGit?: () => Promise<GitSnapshot>
+  /**
+   * Reads a file a link in this README points at, given its local path.
+   * `undefined` when it is not a file in the repository. Without it, `license` sections skip the holder check.
+   */
+  readLinkedFile?: (localPath: string) => Promise<string | undefined>
 }>
 
 type Params = Readonly<Record<string, string>>
@@ -84,12 +90,14 @@ const YEAR_PATTERN = /^\d{4}$/
 export const formatYearRange = (since: number | undefined, year: number): string =>
   since === undefined || since >= year ? String(year) : `${since}–${year}`
 
-/** Renders a one-line license notice whose copyright range ends at the current year. */
-export const renderLicenseMarkdown = (
-  spec: PromatDslSectionSpec,
-  environment: RenderEnvironment
-): string => {
-  const params = configParams(spec)
+type LicenseNotice = Readonly<{
+  license: string
+  holder: string
+  since: number | undefined
+  href: string
+}>
+
+const parseLicenseNotice = (params: Params): LicenseNotice => {
   const license = params['license']
   const holder = params['holder']
   const since = params['since']
@@ -104,10 +112,50 @@ export const renderLicenseMarkdown = (
     throw new SectionRenderError(`has an invalid \`since\` "${since}". Use a four-digit year.`)
   }
 
-  const href = params['href'] ?? 'LICENSE'
-  const years = formatYearRange(since === undefined ? undefined : Number(since), environment.year)
-  const period = holder.endsWith('.') ? '' : '.'
-  return `Released under the [${license}](${href}) license. Copyright © ${years} ${holder}${period}`
+  return {
+    license,
+    holder,
+    since: since === undefined ? undefined : Number(since),
+    href: params['href'] ?? 'LICENSE',
+  }
+}
+
+const formatLicenseNotice = (notice: LicenseNotice, year: number): string => {
+  const years = formatYearRange(notice.since, year)
+  const period = notice.holder.endsWith('.') ? '' : '.'
+  return `Released under the [${notice.license}](${notice.href}) license. Copyright © ${years} ${notice.holder}${period}`
+}
+
+/** Renders a one-line license notice whose copyright range ends at the current year. */
+export const renderLicenseMarkdown = (
+  spec: PromatDslSectionSpec,
+  environment: RenderEnvironment
+): string => formatLicenseNotice(parseLicenseNotice(configParams(spec)), environment.year)
+
+/**
+ * Renders the license notice and, when the environment can read linked files, checks that a
+ * Copyright line of the linked license file names the same holder.
+ */
+export const renderLicenseSection = async (
+  spec: PromatDslSectionSpec,
+  environment: RenderEnvironment
+): Promise<string> => {
+  const notice = parseLicenseNotice(configParams(spec))
+  const linkPath = localLinkPath(notice.href)
+  if (environment.readLinkedFile !== undefined && linkPath !== undefined) {
+    const text = await environment.readLinkedFile(linkPath)
+    if (text === undefined) {
+      throw new SectionRenderError(
+        `links to "${notice.href}", which is not a file in the repository.`
+      )
+    }
+    if (!hasCopyrightHolder(text, notice.holder)) {
+      throw new SectionRenderError(
+        `has holder "${notice.holder}", but no Copyright line in ${notice.href} contains it. Use the same holder in both.`
+      )
+    }
+  }
+  return formatLicenseNotice(notice, environment.year)
 }
 
 /** The command that installs regular dependencies, per package manager. */

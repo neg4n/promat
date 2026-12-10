@@ -48,3 +48,20 @@ export const bumpCopyrightYears = (text: string, year: number): string => {
     })
     .join(lineEnding)
 }
+
+/** Whether a `Copyright` line of `text`, other than the GPL's own notice, contains `holder` exactly. */
+export const hasCopyrightHolder = (text: string, holder: string): boolean =>
+  text
+    .split(/\r?\n/)
+    .some(line => COPYRIGHT_LINE.test(line) && !FOREIGN_NOTICE.test(line) && line.includes(holder))
+
+const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i
+
+/**
+ * The file path a Markdown link points at, without its `?query` or `#fragment`.
+ * `undefined` for links that are not local files: URLs, `//host` links and `#anchors`.
+ */
+export const localLinkPath = (href: string): string | undefined =>
+  URL_SCHEME.test(href) || href.startsWith('//') || href.startsWith('#')
+    ? undefined
+    : href.replace(/[?#].*$/, '')

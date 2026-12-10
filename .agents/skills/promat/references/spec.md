@@ -234,6 +234,8 @@ config|license=MIT|holder="Jane Doe"|since=2025
 <!-- promat:end:license legal -->
 ```
 
+`promat-action` fails the run when no `Copyright` line of the file `href` links to contains `holder` as written, letter case included. It resolves `href` relative to the README, or to the repository root when it starts with `/`, and ignores a `?query` or `#fragment`. A missing file, or one outside the repository, also fails the run. URLs and `#anchor` links are not checked. Promat reads the file before extending its years.
+
 License files need no Promat comments. `promat-action` separately extends the last year or year range on each `Copyright` line of `LICENSE`, `LICENCE` and `COPYING` files to the current year (`2025` → `2025-2026`). Lines without a year, lines already current, and the Free Software Foundation notice inside GPL texts are left alone.
 
 ### 4.4 `script`
@@ -352,7 +354,7 @@ config|packages="d3-no-dom d3 linkedom"|managers="pnpm npm yarn bun"
 
 ## 5. Validation and errors
 
-- Hard failures (the run stops): a spec error in a section, a region without a spec, a reserved section type, a badges section that renders no badges, a `contributors`, `install` or `license` section with a missing or invalid key, an unknown key in an `install` section, or a `script` section that throws, has a syntax error, returns no string, emits a `<!-- promat:` comment, exceeds a limit, or runs in a shallow clone.
+- Hard failures (the run stops): a spec error in a section, a region without a spec, a reserved section type, a badges section that renders no badges, a `contributors`, `install` or `license` section with a missing or invalid key, an unknown key in an `install` section, a `license` section whose linked file is missing or has no `Copyright` line with its `holder`, or a `script` section that throws, has a syntax error, returns no string, emits a `<!-- promat:` comment, exceeds a limit, or runs in a shallow clone.
 - Soft failures (warning, badge dropped): an unknown badge type, or invalid badge options such as an unsupported `style` or `period`, or a missing required key.
 - `spec-lex` errors: an unterminated quote, an invalid escape, or an unexpected character.
 - `spec-parse` errors: a missing `|key=value`, a missing `=`, or unquoted spaces in a value.

@@ -1,4 +1,4 @@
-import { glob } from 'node:fs/promises'
+import { glob, readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 /** Files matching newline-separated glob patterns (`!` excludes, `#` comments), relative to `cwd`. */
@@ -24,3 +24,27 @@ export const resolvePaths = async (
 /** Every file under `root`, recursively. */
 export const listFiles = async (root: string): Promise<ReadonlyArray<string>> =>
   resolvePaths('**/*', root)
+
+/**
+ * Reads the file a link in `readmePath` points at: relative to the README's directory, or to `root`
+ * for a leading `/`, as GitHub resolves links. `undefined` when it is not a readable file inside `root`.
+ */
+export const readRepositoryFile = async (
+  root: string,
+  readmePath: string,
+  linkPath: string
+): Promise<string | undefined> => {
+  const target = linkPath.startsWith('/')
+    ? path.join(root, linkPath)
+    : path.resolve(path.dirname(readmePath), linkPath)
+  const relative = path.relative(root, target)
+  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    return undefined
+  }
+  try {
+    return await readFile(target, 'utf8')
+  } catch {
+    // Missing, a directory, or unreadable: the link does not point at a file the run can check.
+    return undefined
+  }
+}

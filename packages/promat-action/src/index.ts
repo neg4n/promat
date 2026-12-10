@@ -32,19 +32,24 @@ import remarkStringify from 'remark-stringify'
 import { unified } from 'unified'
 import { type GitSnapshot, readGitSnapshot } from './git-snapshot'
 import { bumpCopyrightYears, DEFAULT_LICENSE_FILES } from './license-files'
-import { listFiles, resolvePaths } from './paths'
+import { listFiles, readRepositoryFile, resolvePaths } from './paths'
 import { renderScriptMarkdown } from './script-section'
 import {
   type RenderEnvironment,
   renderContributorsMarkdown,
   renderInstallMarkdown,
-  renderLicenseMarkdown,
+  renderLicenseSection,
   SectionRenderError,
 } from './sections'
 
 export type { CommitSha, GitSnapshot, GitTag } from './git-snapshot'
 export { isCommitSha, parseTagRefs, readGitSnapshot } from './git-snapshot'
-export { bumpCopyrightYears, DEFAULT_LICENSE_FILES } from './license-files'
+export {
+  bumpCopyrightYears,
+  DEFAULT_LICENSE_FILES,
+  hasCopyrightHolder,
+  localLinkPath,
+} from './license-files'
 export type { ScriptFailure, ScriptLimits, ScriptOutcome } from './script-engine'
 export { evaluateScript, SCRIPT_LIMITS } from './script-engine'
 export type { ScriptContextV1 } from './script-section'
@@ -590,7 +595,7 @@ const renderSectionBody = async (
           case 'install':
             return renderInstallMarkdown(spec)
           case 'license':
-            return renderLicenseMarkdown(spec, environment)
+            return await renderLicenseSection(spec, environment)
           case 'script':
             return await renderScriptMarkdown(spec, environment)
           default: {
@@ -644,6 +649,8 @@ export type GenerateOptions = Readonly<{
   repository?: string
   /** Git data for script sections; without it a script section fails. */
   readGit?: () => Promise<GitSnapshot>
+  /** Reads a file linked from this README; without it `license` sections skip the holder check. */
+  readLinkedFile?: RenderEnvironment['readLinkedFile']
 }>
 
 export const generateMarkdown = async (
@@ -655,6 +662,7 @@ export const generateMarkdown = async (
     year: options.year ?? new Date().getUTCFullYear(),
     ...(options.repository ? { repository: options.repository } : {}),
     ...(options.readGit ? { readGit: options.readGit } : {}),
+    ...(options.readLinkedFile ? { readLinkedFile: options.readLinkedFile } : {}),
   }
   const file = await unified()
     .use(remarkParse)
@@ -817,6 +825,8 @@ export const run = async (): Promise<void> => {
       repository: repoSlug,
       year,
       readGit,
+      // Read before any file is written, so the check sees LICENSE as on the base branch.
+      readLinkedFile: linkPath => readRepositoryFile(workspaceRoot, filePath, linkPath),
     })
 
     const evaluation = evaluatePromatFile({
