@@ -408,6 +408,26 @@ describe('generateMarkdown', () => {
     ).toBe(sample)
   })
 
+  it('fails when HTML right above the end marker hides the region', async () => {
+    const input = [
+      '<!-- promat:spec:install deps',
+      'config|packages=d3',
+      '-->',
+      '<!-- promat:begin:install deps -->',
+      '<details>',
+      '<summary>npm</summary>',
+      '</details>',
+      '<!-- promat:end:install deps -->',
+    ].join('\n')
+
+    await expect(generateMarkdown(input)).rejects.toThrow(
+      'Promat action error: section "install:deps" was not recognized as a region. Put a blank line between raw HTML and the promat comment right after it.'
+    )
+    await expect(
+      generateMarkdown(input.replace('</details>\n', '</details>\n\n'))
+    ).resolves.toContain('npm install d3')
+  })
+
   it('fails for reserved section types', async () => {
     const input = [
       '<!-- promat:spec:related-projects more',

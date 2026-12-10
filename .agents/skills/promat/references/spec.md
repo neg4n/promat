@@ -52,6 +52,7 @@ npm-downloads|package=@promat/parser|period=year
 - Everything between `begin` and `end` is owned by promat. Promat changes only these lines; the rest of the file is left byte‑for‑byte intact.
 - Pairing rules: an unterminated `begin`, an `end` before its `begin`, or a spec without a region is ignored. Do not nest regions or reuse a `<type>:<id>` pair in one file.
 - Markers inside fenced code blocks are examples, not live sections.
+- Leave a blank line between raw HTML (such as `</details>`) and the next marker. Markdown reads a marker on the line right after HTML as part of that HTML, so Promat cannot see the region and fails the run.
 
 ### 1.3 Ownership and drift
 
@@ -354,7 +355,7 @@ config|packages="d3-no-dom d3 linkedom"|managers="pnpm npm yarn bun"
 
 ## 5. Validation and errors
 
-- Hard failures (the run stops): a spec error in a section, a region without a spec, a reserved section type, a badges section that renders no badges, a `contributors`, `install` or `license` section with a missing or invalid key, an unknown key in an `install` section, a `license` section whose linked file is missing or has no `Copyright` line with its `holder`, or a `script` section that throws, has a syntax error, returns no string, emits a `<!-- promat:` comment, exceeds a limit, or runs in a shallow clone.
+- Hard failures (the run stops): a spec error in a section, a region without a spec, a region hidden by HTML on the line before a marker, a reserved section type, a badges section that renders no badges, a `contributors`, `install` or `license` section with a missing or invalid key, an unknown key in an `install` section, a `license` section whose linked file is missing or has no `Copyright` line with its `holder`, or a `script` section that throws, has a syntax error, returns no string, emits a `<!-- promat:` comment, exceeds a limit, or runs in a shallow clone.
 - Soft failures (warning, badge dropped): an unknown badge type, or invalid badge options such as an unsupported `style` or `period`, or a missing required key.
 - `spec-lex` errors: an unterminated quote, an invalid escape, or an unexpected character.
 - `spec-parse` errors: a missing `|key=value`, a missing `=`, or unquoted spaces in a value.
