@@ -1,0 +1,928 @@
+{
+  "sha": "0b9a8038286f6d6731c0d775c2710472a40fddba",
+  "url": "https://api.github.com/repos/neg4n/promat/git/trees/0b9a8038286f6d6731c0d775c2710472a40fddba",
+  "tree": [
+    {
+      "path": ".agents",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "b621421bcc9f2b3bf7ea2ec90c20117a5a053391",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/b621421bcc9f2b3bf7ea2ec90c20117a5a053391"
+    },
+    {
+      "path": ".agents/skills",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "fcccc20575ef800be1c90397b9853af50331eb1e",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/fcccc20575ef800be1c90397b9853af50331eb1e"
+    },
+    {
+      "path": ".agents/skills/promat",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "4614d0cd36c3da1ca13d00c16d6607552e762a8e",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/4614d0cd36c3da1ca13d00c16d6607552e762a8e"
+    },
+    {
+      "path": ".agents/skills/promat/SKILL.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "94aa836c76687280d98e90ce320494f3c4b3dfe9",
+      "size": 2493,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/94aa836c76687280d98e90ce320494f3c4b3dfe9"
+    },
+    {
+      "path": ".agents/skills/promat/agents",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "39e7704923857061da865b2e0db03f8b0ad3ca3e",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/39e7704923857061da865b2e0db03f8b0ad3ca3e"
+    },
+    {
+      "path": ".agents/skills/promat/agents/openai.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8a601fa00a3ee5b1a4fe6a5bf3dbe6d3430c3b8d",
+      "size": 184,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/8a601fa00a3ee5b1a4fe6a5bf3dbe6d3430c3b8d"
+    },
+    {
+      "path": ".agents/skills/promat/references",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "acd61962f40df6d0e9ae2158cbde11dec6e0f43e",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/acd61962f40df6d0e9ae2158cbde11dec6e0f43e"
+    },
+    {
+      "path": ".agents/skills/promat/references/integration.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8a6fd46c09dd58765bc56044bfcd1e7c2590ee67",
+      "size": 2948,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/8a6fd46c09dd58765bc56044bfcd1e7c2590ee67"
+    },
+    {
+      "path": ".agents/skills/promat/references/spec.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "93ed26b73a8c52d4615b44e8b1f98b2d7920ea2d",
+      "size": 16006,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/93ed26b73a8c52d4615b44e8b1f98b2d7920ea2d"
+    },
+    {
+      "path": ".claude",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "e00591618a80824ea56f06495eab3065eb11e56b",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/e00591618a80824ea56f06495eab3065eb11e56b"
+    },
+    {
+      "path": ".claude/skills",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "62b80f80283913e2e34fac8cb7b5ac432249047c",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/62b80f80283913e2e34fac8cb7b5ac432249047c"
+    },
+    {
+      "path": ".claude/skills/verify-promat-drift",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "b03de8b3c8ad0184fffbc3d791a4c0914fc473d6",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/b03de8b3c8ad0184fffbc3d791a4c0914fc473d6"
+    },
+    {
+      "path": ".claude/skills/verify-promat-drift/SKILL.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ebd542e50be5aca31303464658798fae2ad0b526",
+      "size": 9338,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/ebd542e50be5aca31303464658798fae2ad0b526"
+    },
+    {
+      "path": ".github",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "7d0ac47eeb13aa87352580f67e5e2e1cb4462565",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/7d0ac47eeb13aa87352580f67e5e2e1cb4462565"
+    },
+    {
+      "path": ".github/workflows",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "57b7fd6aef777f2c46bd4f9b3d275c137e946f41",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/57b7fd6aef777f2c46bd4f9b3d275c137e946f41"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d077cd9de72a2366680face7c514a7a97479ffa8",
+      "size": 906,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/d077cd9de72a2366680face7c514a7a97479ffa8"
+    },
+    {
+      "path": ".github/workflows/promat.yml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9415a9b3bee9be86caf30357e63568210294dbd5",
+      "size": 4423,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/9415a9b3bee9be86caf30357e63568210294dbd5"
+    },
+    {
+      "path": ".github/workflows/readme.yml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5eca4f74cceb4c52af56b665e45859503691878f",
+      "size": 732,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/5eca4f74cceb4c52af56b665e45859503691878f"
+    },
+    {
+      "path": ".github/workflows/release-version.yml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "848d7386f5cbf143d8a5ae28c44d969490b99c06",
+      "size": 3024,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/848d7386f5cbf143d8a5ae28c44d969490b99c06"
+    },
+    {
+      "path": ".gitignore",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "028f7e457f1cf6c71b8fc6f14d98cb0b3ade9d65",
+      "size": 1598,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/028f7e457f1cf6c71b8fc6f14d98cb0b3ade9d65"
+    },
+    {
+      "path": ".husky",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "91491084e791fb04274940c0c79ead36d9b74f48",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/91491084e791fb04274940c0c79ead36d9b74f48"
+    },
+    {
+      "path": ".husky/pre-commit",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5ee7abd87c6fd21a951755c1a73e539d8390a50c",
+      "size": 22,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/5ee7abd87c6fd21a951755c1a73e539d8390a50c"
+    },
+    {
+      "path": "AGENTS.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a9a06ddbce0183db91c3cfc38bd746baab433ba0",
+      "size": 1176,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/a9a06ddbce0183db91c3cfc38bd746baab433ba0"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "de5f56f6ef3e04e9339668941a72510f61b76f72",
+      "size": 4521,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/de5f56f6ef3e04e9339668941a72510f61b76f72"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8aabb2a93ee2f9d5149b29540b7bf27ac0d2fe4f",
+      "size": 1555,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/8aabb2a93ee2f9d5149b29540b7bf27ac0d2fe4f"
+    },
+    {
+      "path": "LICENSE",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9371af65c1ca032d32bb16e90e8eb3b975103c5d",
+      "size": 1102,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/9371af65c1ca032d32bb16e90e8eb3b975103c5d"
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5fd37f5de056fd6f8f4c433a943a38526074d20c",
+      "size": 6454,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/5fd37f5de056fd6f8f4c433a943a38526074d20c"
+    },
+    {
+      "path": "RELEASES.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4f9cb8d77e64c8718361c5d5bf476fcc1d7af7ec",
+      "size": 1710,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/4f9cb8d77e64c8718361c5d5bf476fcc1d7af7ec"
+    },
+    {
+      "path": "action.yml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "82ee76c514d22440040642d7fda014b9ae54299b",
+      "size": 1732,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/82ee76c514d22440040642d7fda014b9ae54299b"
+    },
+    {
+      "path": "ai",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "6083cca1a02adcdc3adda49c41f5a993a5ec4178",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/6083cca1a02adcdc3adda49c41f5a993a5ec4178"
+    },
+    {
+      "path": "ai/plans",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "7725f044ede8bfc861a5a0f3539a606301b8ca46",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/7725f044ede8bfc861a5a0f3539a606301b8ca46"
+    },
+    {
+      "path": "ai/plans/immutable-action-release-path.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "eac387affb0af471a0986db27eae3702e0b890cd",
+      "size": 12558,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/eac387affb0af471a0986db27eae3702e0b890cd"
+    },
+    {
+      "path": "ai/plans/promat-go-to-prod.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ec6be73886699a11ab90bb609d6e681c6ca4bda1",
+      "size": 12062,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/ec6be73886699a11ab90bb609d6e681c6ca4bda1"
+    },
+    {
+      "path": "ai/plans/release-readiness-pass.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "eaa5ca691a8677a4e2e5872ddf2e5fdbeeff01c3",
+      "size": 15931,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/eaa5ca691a8677a4e2e5872ddf2e5fdbeeff01c3"
+    },
+    {
+      "path": "biome.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "351df70fa9dc5cf55d4a674438d853ca0772b90a",
+      "size": 2877,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/351df70fa9dc5cf55d4a674438d853ca0772b90a"
+    },
+    {
+      "path": "nx.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "45704452c40692896e2797c8d091006c65355a20",
+      "size": 1323,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/45704452c40692896e2797c8d091006c65355a20"
+    },
+    {
+      "path": "package.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9a844f1969569e1e248cbdabce46e937affaea2d",
+      "size": 2065,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/9a844f1969569e1e248cbdabce46e937affaea2d"
+    },
+    {
+      "path": "packages",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "527e728eb8e269686478517de7c6068d6f031cb4",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/527e728eb8e269686478517de7c6068d6f031cb4"
+    },
+    {
+      "path": "packages/core",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "5fe0355f0002409d0169bfa9527e12dfea618e60",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/5fe0355f0002409d0169bfa9527e12dfea618e60"
+    },
+    {
+      "path": "packages/core/package.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "07550e242b4c98151fcc79a87ea80521dddd4d1d",
+      "size": 1280,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/07550e242b4c98151fcc79a87ea80521dddd4d1d"
+    },
+    {
+      "path": "packages/core/project.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a99e908f418efe3b47a7c3c43de26391b37f4d27",
+      "size": 892,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/a99e908f418efe3b47a7c3c43de26391b37f4d27"
+    },
+    {
+      "path": "packages/core/rollup.config.js",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3e3e191dc629e0613a3de81f0a0009abe281fbba",
+      "size": 2111,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/3e3e191dc629e0613a3de81f0a0009abe281fbba"
+    },
+    {
+      "path": "packages/core/src",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "faefce06840a17e9821301c19ebb9b59ace7e057",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/faefce06840a17e9821301c19ebb9b59ace7e057"
+    },
+    {
+      "path": "packages/core/src/html.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7278fab8f77a55cdd2bf43f6effe8810aa118b90",
+      "size": 4382,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/7278fab8f77a55cdd2bf43f6effe8810aa118b90"
+    },
+    {
+      "path": "packages/core/src/index.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4c216f64dc80ff4a2b90f276ef79f380facdb911",
+      "size": 459,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/4c216f64dc80ff4a2b90f276ef79f380facdb911"
+    },
+    {
+      "path": "packages/core/src/remark-promat.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "69464ad58acf89cf1deee3042337bdbe80ebbc37",
+      "size": 10812,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/69464ad58acf89cf1deee3042337bdbe80ebbc37"
+    },
+    {
+      "path": "packages/core/test",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "da993cafd696b103b55aba8071a2b013b2311825",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/da993cafd696b103b55aba8071a2b013b2311825"
+    },
+    {
+      "path": "packages/core/test/index.test.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "eebe01b063668011a65c74722c6066acb1bf71c0",
+      "size": 3855,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/eebe01b063668011a65c74722c6066acb1bf71c0"
+    },
+    {
+      "path": "packages/core/tsconfig.build.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b5ca3aa475fa83d8b6dc3998ae5b89e8726eb369",
+      "size": 302,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/b5ca3aa475fa83d8b6dc3998ae5b89e8726eb369"
+    },
+    {
+      "path": "packages/core/tsconfig.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ae40388b136e2d3749a415babf2b133826a15f03",
+      "size": 215,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/ae40388b136e2d3749a415babf2b133826a15f03"
+    },
+    {
+      "path": "packages/parser",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "02542ae712e1e3203a403eb7a5f92c507af7e73d",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/02542ae712e1e3203a403eb7a5f92c507af7e73d"
+    },
+    {
+      "path": "packages/parser/SPEC.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "93ed26b73a8c52d4615b44e8b1f98b2d7920ea2d",
+      "size": 16006,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/93ed26b73a8c52d4615b44e8b1f98b2d7920ea2d"
+    },
+    {
+      "path": "packages/parser/package.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f9e28ca63133a5556800777c77dbcb269f129bc3",
+      "size": 965,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/f9e28ca63133a5556800777c77dbcb269f129bc3"
+    },
+    {
+      "path": "packages/parser/project.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6b43480f159e00e468dd197fd26269eefb307627",
+      "size": 904,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/6b43480f159e00e468dd197fd26269eefb307627"
+    },
+    {
+      "path": "packages/parser/rollup.config.js",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3e3e191dc629e0613a3de81f0a0009abe281fbba",
+      "size": 2111,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/3e3e191dc629e0613a3de81f0a0009abe281fbba"
+    },
+    {
+      "path": "packages/parser/src",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "5d4644110cdab2d7f8918a650cbc9c46585a310d",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/5d4644110cdab2d7f8918a650cbc9c46585a310d"
+    },
+    {
+      "path": "packages/parser/src/comment-parser.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f141c6c45dcbf813fc575d569dbdfdbfafff999d",
+      "size": 3111,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/f141c6c45dcbf813fc575d569dbdfdbfafff999d"
+    },
+    {
+      "path": "packages/parser/src/dsl-parser.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7cbf3ba0b884c42c9a7bc964259fa400c1fe635c",
+      "size": 7301,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/7cbf3ba0b884c42c9a7bc964259fa400c1fe635c"
+    },
+    {
+      "path": "packages/parser/src/index.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0c12f4032e42cf1a3fbc12df4e9549f8ff5f595f",
+      "size": 422,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/0c12f4032e42cf1a3fbc12df4e9549f8ff5f595f"
+    },
+    {
+      "path": "packages/parser/src/promat-types.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "226008ceae48c4de413f2bc6203785f351329737",
+      "size": 1557,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/226008ceae48c4de413f2bc6203785f351329737"
+    },
+    {
+      "path": "packages/parser/src/script-body.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c14025e117610f2a692134b40aab915400cfe2c1",
+      "size": 1488,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/c14025e117610f2a692134b40aab915400cfe2c1"
+    },
+    {
+      "path": "packages/parser/test",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "98470071be56a65d5f662422eba7be33c301f2c4",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/98470071be56a65d5f662422eba7be33c301f2c4"
+    },
+    {
+      "path": "packages/parser/test/index.test.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d34eb7d64da720b060c8725ed546c3c7fb36554d",
+      "size": 15162,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/d34eb7d64da720b060c8725ed546c3c7fb36554d"
+    },
+    {
+      "path": "packages/parser/tsconfig.build.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "42bec1d901dcf09d6259350aaf4273f004d93fe4",
+      "size": 305,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/42bec1d901dcf09d6259350aaf4273f004d93fe4"
+    },
+    {
+      "path": "packages/parser/tsconfig.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8886edba00daf93e24e37ebf88e243f309031964",
+      "size": 239,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/8886edba00daf93e24e37ebf88e243f309031964"
+    },
+    {
+      "path": "packages/promat-action",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "2358caea99f6c6ac71de57277683676cf550b2f1",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/2358caea99f6c6ac71de57277683676cf550b2f1"
+    },
+    {
+      "path": "packages/promat-action/CHANGELOG.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1863223b0a397f6b237861887b87bcdc5397f797",
+      "size": 2832,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/1863223b0a397f6b237861887b87bcdc5397f797"
+    },
+    {
+      "path": "packages/promat-action/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "da1e6c2f7aecd8531a5d66ab7a6310c433729802",
+      "size": 6309,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/da1e6c2f7aecd8531a5d66ab7a6310c433729802"
+    },
+    {
+      "path": "packages/promat-action/dist",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "15c0080b6bfd73531a495e0ea639903c90b55b41",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/15c0080b6bfd73531a495e0ea639903c90b55b41"
+    },
+    {
+      "path": "packages/promat-action/dist/index.cjs",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "dec870873c9a24035517b99ed7e4cf7236b4ac1d",
+      "size": 7570707,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/dec870873c9a24035517b99ed7e4cf7236b4ac1d"
+    },
+    {
+      "path": "packages/promat-action/package.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fcbf0956969da104bcce906b9c16a599f735b773",
+      "size": 1263,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/fcbf0956969da104bcce906b9c16a599f735b773"
+    },
+    {
+      "path": "packages/promat-action/project.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6cf420c0572ae11a17cb41cf3533edbaa7aff36a",
+      "size": 1105,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/6cf420c0572ae11a17cb41cf3533edbaa7aff36a"
+    },
+    {
+      "path": "packages/promat-action/rollup.config.js",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "eea6ea4ebeaddf254189777ddfcd2d7ce9faa44c",
+      "size": 1086,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/eea6ea4ebeaddf254189777ddfcd2d7ce9faa44c"
+    },
+    {
+      "path": "packages/promat-action/src",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "60774953c7d8a1ad8c2e81daeb738182e98593d9",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/60774953c7d8a1ad8c2e81daeb738182e98593d9"
+    },
+    {
+      "path": "packages/promat-action/src/git-snapshot.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bf47667426b2ae155882753af9cec2806bcc5c1c",
+      "size": 3454,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/bf47667426b2ae155882753af9cec2806bcc5c1c"
+    },
+    {
+      "path": "packages/promat-action/src/index.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "17751640ec6b620a9abc7dcc8feef40793b858b0",
+      "size": 31126,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/17751640ec6b620a9abc7dcc8feef40793b858b0"
+    },
+    {
+      "path": "packages/promat-action/src/license-files.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "65dceddd72ef33ceb8605ca7455fd3256ec0e403",
+      "size": 2319,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/65dceddd72ef33ceb8605ca7455fd3256ec0e403"
+    },
+    {
+      "path": "packages/promat-action/src/paths.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "08987d0aaa1b1022ff3607212b63f03dc9867905",
+      "size": 1805,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/08987d0aaa1b1022ff3607212b63f03dc9867905"
+    },
+    {
+      "path": "packages/promat-action/src/script-engine.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0a1cf3b020040b991a9a9939430ebc5415930062",
+      "size": 10635,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/0a1cf3b020040b991a9a9939430ebc5415930062"
+    },
+    {
+      "path": "packages/promat-action/src/script-section.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c961cc59869d1703170febb7808debc454b2c141",
+      "size": 3819,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/c961cc59869d1703170febb7808debc454b2c141"
+    },
+    {
+      "path": "packages/promat-action/src/sections.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cdd765bb9bb015a962a076071f7649f0edd75daa",
+      "size": 9975,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/cdd765bb9bb015a962a076071f7649f0edd75daa"
+    },
+    {
+      "path": "packages/promat-action/test",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "65ec2176f71d6740130bb385c72dfb8d8a95af25",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/65ec2176f71d6740130bb385c72dfb8d8a95af25"
+    },
+    {
+      "path": "packages/promat-action/test/git-snapshot.test.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ff0999c3f3528b5e53569d2812a29f679313033e",
+      "size": 3543,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/ff0999c3f3528b5e53569d2812a29f679313033e"
+    },
+    {
+      "path": "packages/promat-action/test/index.test.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "295ae11affa13e377f4700cde52865493172df03",
+      "size": 28246,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/295ae11affa13e377f4700cde52865493172df03"
+    },
+    {
+      "path": "packages/promat-action/test/manifest.test.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "633b6dd67eddd08f3224901b86d782173da84b26",
+      "size": 2538,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/633b6dd67eddd08f3224901b86d782173da84b26"
+    },
+    {
+      "path": "packages/promat-action/test/paths.test.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0539366b81377a4d329c92e9817dfc4a772e0f14",
+      "size": 3145,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/0539366b81377a4d329c92e9817dfc4a772e0f14"
+    },
+    {
+      "path": "packages/promat-action/test/script-engine.test.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "215383d089c69f7973559d31e5ff81c6b7d6a6ea",
+      "size": 9045,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/215383d089c69f7973559d31e5ff81c6b7d6a6ea"
+    },
+    {
+      "path": "packages/promat-action/test/script-section.test.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7e06b7b8d81a140f63776b6946a2e2bcd2c42b3c",
+      "size": 5253,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/7e06b7b8d81a140f63776b6946a2e2bcd2c42b3c"
+    },
+    {
+      "path": "packages/promat-action/tsconfig.build.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b5ca3aa475fa83d8b6dc3998ae5b89e8726eb369",
+      "size": 302,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/b5ca3aa475fa83d8b6dc3998ae5b89e8726eb369"
+    },
+    {
+      "path": "packages/promat-action/tsconfig.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "201b58e321bf926ad10a4198a970ad1d6f697772",
+      "size": 230,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/201b58e321bf926ad10a4198a970ad1d6f697772"
+    },
+    {
+      "path": "packages/promat-action/verify",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "362f9061f63b54d13a61da84ce6e589b178412d2",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/362f9061f63b54d13a61da84ce6e589b178412d2"
+    },
+    {
+      "path": "packages/promat-action/verify/drift-protocol.check.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4e6c8e3a264c6bc8edafe599e80d0da640a86216",
+      "size": 16210,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/4e6c8e3a264c6bc8edafe599e80d0da640a86216"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2ab6c4efd175d95b37344d700e0c3ebe68114ece",
+      "size": 263897,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/2ab6c4efd175d95b37344d700e0c3ebe68114ece"
+    },
+    {
+      "path": "pnpm-workspace.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "324e750098d458ec3b93b4131f3a94107774335e",
+      "size": 35,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/324e750098d458ec3b93b4131f3a94107774335e"
+    },
+    {
+      "path": "renovate.json5",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "87ebacc3ce242b73ac27e21025c8368cb3d868c8",
+      "size": 117,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/87ebacc3ce242b73ac27e21025c8368cb3d868c8"
+    },
+    {
+      "path": "setup-utils.js",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2b11319d5bf1b5a80d75246caa983e2250ff8988",
+      "size": 424,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/2b11319d5bf1b5a80d75246caa983e2250ff8988"
+    },
+    {
+      "path": "setup-utils.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c3dca2102453c276009c91d58dbe3358bb80a7a3",
+      "size": 421,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/c3dca2102453c276009c91d58dbe3358bb80a7a3"
+    },
+    {
+      "path": "tools",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "2c5ea1bc045aa5f7ff2e2f0bf62002d9b56267fe",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/2c5ea1bc045aa5f7ff2e2f0bf62002d9b56267fe"
+    },
+    {
+      "path": "tools/generators",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "8fc519ab6e1f723e32b330c24fb3315d31fc8afe",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/8fc519ab6e1f723e32b330c24fb3315d31fc8afe"
+    },
+    {
+      "path": "tools/generators/generators.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a87a0f69e5fe4ac8a4e262dffd53c21e7833f275",
+      "size": 282,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/a87a0f69e5fe4ac8a4e262dffd53c21e7833f275"
+    },
+    {
+      "path": "tools/generators/library",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "6a58a9dc9b226fe603de8bc677068b102640724f",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/6a58a9dc9b226fe603de8bc677068b102640724f"
+    },
+    {
+      "path": "tools/generators/library/files",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "04f746ca80df0fa373bd06e8d48ec3f4dc6ae00c",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/04f746ca80df0fa373bd06e8d48ec3f4dc6ae00c"
+    },
+    {
+      "path": "tools/generators/library/files/package.json.template",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "65b363431c4d012114abedc6a8eabe15405a0bfe",
+      "size": 844,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/65b363431c4d012114abedc6a8eabe15405a0bfe"
+    },
+    {
+      "path": "tools/generators/library/files/project.json.template",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8337fa1113685f2993d6b85db85df72305377507",
+      "size": 936,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/8337fa1113685f2993d6b85db85df72305377507"
+    },
+    {
+      "path": "tools/generators/library/files/rollup.config.js.template",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3e3e191dc629e0613a3de81f0a0009abe281fbba",
+      "size": 2111,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/3e3e191dc629e0613a3de81f0a0009abe281fbba"
+    },
+    {
+      "path": "tools/generators/library/files/src",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "8c1444754a715cae073bad24524556e1aba93d9b",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/8c1444754a715cae073bad24524556e1aba93d9b"
+    },
+    {
+      "path": "tools/generators/library/files/src/index.ts.template",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a914eab68843b711b445e40c2981ffa9ae955f3c",
+      "size": 106,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/a914eab68843b711b445e40c2981ffa9ae955f3c"
+    },
+    {
+      "path": "tools/generators/library/files/test",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "87b53db547fe1842cbc8d9a6c0371cd799fb69c2",
+      "url": "https://api.github.com/repos/neg4n/promat/git/trees/87b53db547fe1842cbc8d9a6c0371cd799fb69c2"
+    },
+    {
+      "path": "tools/generators/library/files/test/index.test.ts.template",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c296d4502bc8b9b3ab025cb497bdfbe1f1c66cb4",
+      "size": 321,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/c296d4502bc8b9b3ab025cb497bdfbe1f1c66cb4"
+    },
+    {
+      "path": "tools/generators/library/files/tsconfig.build.json.template",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "dea9d8db065e97c166e88d4a1bbac66f9978662c",
+      "size": 283,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/dea9d8db065e97c166e88d4a1bbac66f9978662c"
+    },
+    {
+      "path": "tools/generators/library/files/tsconfig.json.template",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "631e8f1fb41ee2e87ef10ee9569200fb81341611",
+      "size": 209,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/631e8f1fb41ee2e87ef10ee9569200fb81341611"
+    },
+    {
+      "path": "tools/generators/library/generator.js",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4a60eb92f45c1948b93384bda4c35330952ca322",
+      "size": 3126,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/4a60eb92f45c1948b93384bda4c35330952ca322"
+    },
+    {
+      "path": "tools/generators/library/generator.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "66b0e824e8befc122ecd6c6093d31a9620ff4064",
+      "size": 230,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/66b0e824e8befc122ecd6c6093d31a9620ff4064"
+    },
+    {
+      "path": "tools/generators/library/schema.d.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "05d90a28ac29bad2c4bf4c7938ab6848d18f4136",
+      "size": 109,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/05d90a28ac29bad2c4bf4c7938ab6848d18f4136"
+    },
+    {
+      "path": "tools/generators/library/schema.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "20df1509779a9920396596ec71c24328dfc94575",
+      "size": 711,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/20df1509779a9920396596ec71c24328dfc94575"
+    },
+    {
+      "path": "tools/package.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b18d9f0f9bb97db54797ce01144fb65a018aeb5f",
+      "size": 143,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/b18d9f0f9bb97db54797ce01144fb65a018aeb5f"
+    },
+    {
+      "path": "tsconfig.base.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cce03eff0b8f48ecff9de9e444a31bc691f14e1d",
+      "size": 1295,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/cce03eff0b8f48ecff9de9e444a31bc691f14e1d"
+    },
+    {
+      "path": "tsconfig.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "affafdd9f92b083661295917646d9a52d375c916",
+      "size": 193,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/affafdd9f92b083661295917646d9a52d375c916"
+    },
+    {
+      "path": "vitest.config.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6e0655efb312b6d32655cbbb95e7efdc74743bff",
+      "size": 2972,
+      "url": "https://api.github.com/repos/neg4n/promat/git/blobs/6e0655efb312b6d32655cbbb95e7efdc74743bff"
+    }
+  ],
+  "truncated": false
+}

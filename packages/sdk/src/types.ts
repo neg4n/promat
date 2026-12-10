@@ -111,3 +111,63 @@ export type PromatStats = Readonly<{
   /** The managers `install` sections show, `npm pnpm yarn bun` when a section lists none. */
   installManagers: Tally<InstallManager | 'other'>
 }>
+
+// ---------- GitHub
+
+/** The caller injects the token. `fetch` defaults to the global one; tests pass a replaying one. */
+export type GitHubAccess = Readonly<{
+  /** Any token that can read public repositories. GitHub's GraphQL API needs one even for public data. */
+  token: string
+  fetch?: typeof globalThis.fetch
+}>
+
+export type DiscoverySource =
+  /** Every public, non-fork, non-archived repository a user or organization owns. GraphQL, no index lag. */
+  | Readonly<{ kind: 'owner'; login: string }>
+  /**
+   * REST code search, default branches only, behind pushes by minutes to days, 10 requests a minute.
+   * `workflow`: workflow files naming neg4n/promat. `markers`: Markdown files with a spec comment.
+   */
+  | Readonly<{ kind: 'code-search'; signal: 'workflow' | 'markers' }>
+
+export type SourceOutcome =
+  | Readonly<{ kind: 'complete' }>
+  | Readonly<{
+      kind: 'partial'
+      reason: 'rate-limited' | 'result-cap' | 'incomplete' | 'error'
+      /** ISO time after which the source can be asked again, when GitHub said so. */
+      retryAt: string | null
+      message: string
+    }>
+
+export type DiscoverResult = Readonly<{
+  /** Candidates only: inspection decides. Deduplicated without regard to letter case, sorted, public only. */
+  repos: ReadonlyArray<RepoName>
+  sources: ReadonlyArray<
+    Readonly<{ source: DiscoverySource; found: number; outcome: SourceOutcome }>
+  >
+}>
+
+export type InspectFailure = Readonly<{
+  /** The name as the caller passed it. */
+  repo: string
+  reason:
+    | 'invalid-name'
+    | 'not-found'
+    | 'forbidden'
+    | 'private'
+    | 'overloaded'
+    | 'rate-limited'
+    | 'error'
+  message: string
+}>
+
+export type RateLimit = Readonly<{ remaining: number; resetAt: string }>
+
+export type InspectResult = Readonly<{
+  /** One per repository that could be read, sorted by name. */
+  reports: ReadonlyArray<RepoReport>
+  failures: ReadonlyArray<InspectFailure>
+  /** GraphQL budget after the last request. `null` when no request completed. */
+  rateLimit: RateLimit | null
+}>
