@@ -4,6 +4,7 @@
   "references": [
     { "path": "./packages/parser" },
     { "path": "./packages/core" },
-    { "path": "./packages/promat-action" }
+    { "path": "./packages/promat-action" },
+    { "path": "./packages/sdk" }
   ]
 }

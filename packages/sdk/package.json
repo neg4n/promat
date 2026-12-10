@@ -1,0 +1,42 @@
+{
+  "name": "@promat/sdk",
+  "version": "0.1.0",
+  "description": "Find repositories that use Promat and count what they use",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.esm.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.esm.js",
+      "require": "./dist/index.cjs",
+      "default": "./dist/index.esm.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rollup -c rollup.config.js",
+    "test": "vitest --config ../../vitest.config.ts --project sdk",
+    "lint": "biome check .",
+    "typecheck": "tsc --project tsconfig.build.json --noEmit"
+  },
+  "devDependencies": {
+    "@igorklepacki/github-badges": "^1.2.0",
+    "@promat/parser": "workspace:*"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "license": "MIT",
+  "author": {
+    "email": "neg4n@icloud.com",
+    "name": "neg4n",
+    "url": "https://github.com/neg4n"
+  },
+  "packageManager": "pnpm@10.34.9"
+}

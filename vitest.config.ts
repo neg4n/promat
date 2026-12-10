@@ -84,6 +84,28 @@ export default defineConfig({
       {
         test: {
           ...sharedTestOptions,
+          name: 'sdk',
+          root: nxAwarePath('./packages/sdk', import.meta.url),
+          include: ['test/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
+          exclude: ['node_modules', 'dist'],
+          typecheck: {
+            enabled: true,
+            tsconfig: './packages/sdk/tsconfig.json',
+          },
+        },
+        resolve: {
+          alias: {
+            '@promat/sdk': nxAwarePath('./packages/sdk/src', import.meta.url),
+            '@promat/parser': nxAwarePath('./packages/parser/src', import.meta.url),
+            // Only for the parity test, which compares the SDK's section scan with the action's.
+            '@promat/core': nxAwarePath('./packages/core/src', import.meta.url),
+            '@promat/promat-action': nxAwarePath('./packages/promat-action/src', import.meta.url),
+          },
+        },
+      },
+      {
+        test: {
+          ...sharedTestOptions,
           name: 'promat-action-verify',
           root: nxAwarePath('./packages/promat-action', import.meta.url),
           include: ['verify/**/*.check.ts'],
