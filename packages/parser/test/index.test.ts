@@ -170,28 +170,18 @@ describe('parseSpecBlock', () => {
 })
 
 describe('parseSpecBlock for different section types', () => {
-  it('parses install managers and flags', () => {
-    const specText = [
-      'config|package=@promat/parser|heading="Installation"',
-      'manager|tool=npm|scope=dev|flags="--save-dev"',
-      'manager|tool=pnpm|scope=dev|flags=-D',
-      'manager|tool=yarn|scope=dev|flags="--dev"',
-      'manager|tool=bun|scope=dev|flags=-d',
-    ].join('\n')
+  it('parses an install config with quoted package and manager lists', () => {
+    const specText = 'config|packages="d3-no-dom d3 linkedom"|managers="pnpm npm yarn bun"'
 
-    const result = parseSpecBlock(specText, 'install', 'main-install')
+    const result = parseSpecBlock(specText, 'install', 'deps')
 
     expect(result.errors).toHaveLength(0)
-    expect(result.entries.length).toBe(5)
-
-    const config = result.entries[0]
-    expect(config?.kind).toBe('config')
-    expect(config?.params.package).toBe('@promat/parser')
-
-    const pnpmManager = result.entries.find(
-      entry => entry.kind === 'manager' && entry.params.tool === 'pnpm'
-    )
-    expect(pnpmManager?.params.flags).toBe('-D')
+    expect(result.entries).toHaveLength(1)
+    expect(result.entries[0]?.kind).toBe('config')
+    expect(result.entries[0]?.params).toEqual({
+      packages: 'd3-no-dom d3 linkedom',
+      managers: 'pnpm npm yarn bun',
+    })
   })
 
   it('parses related-projects items including auto source', () => {

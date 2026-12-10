@@ -2,7 +2,7 @@
 
 Promat DSL is a small, line‑based language embedded in GitHub Markdown. You use it to declare what promat should generate in specific README sections. Promat reads the DSL and replaces the matching content region.
 
-In v0, `promat-action` generates **`badges`**, **`contributors`**, **`license`** and **`script`** sections. `install` and `related-projects` are reserved (see §4.5).
+In v0, `promat-action` generates **`badges`**, **`contributors`**, **`install`**, **`license`** and **`script`** sections. `related-projects` is reserved (see §4.6).
 
 ---
 
@@ -22,7 +22,7 @@ Each promat‑managed section has:
 ```
 
 - The header is the first line of the comment; DSL starts on the next line. DSL on the header line is not read.
-- `<section-type>`: `badges` | `contributors` | `license` | `script` (generated in v0) | `install` | `related-projects` (reserved).
+- `<section-type>`: `badges` | `contributors` | `install` | `license` | `script` (generated in v0) | `related-projects` (reserved).
 - A `script` spec holds JavaScript instead of DSL lines; §2 and §3 do not apply to it (see §4.4).
 - `<section-id>`: identifier used to pair spec and region. Use `[A-Za-z0-9_-]+`.
 - `dynamic=true|false` (default `false`): informational in v0. Every section is regenerated on every run; the flag is recorded and logged only.
@@ -131,7 +131,7 @@ static|label=old|label=new
 
 ### 3.4 Unknown keys
 
-Unknown keys are accepted and ignored. A misspelled key (for example `lable=`) is silently ignored, not reported.
+Unknown keys are accepted and ignored. A misspelled key (for example `lable=`) is silently ignored, not reported. `install` is the exception: it rejects unknown keys (see §4.5).
 
 ---
 
@@ -278,14 +278,70 @@ Each tag is `{ name, sha, date, version }`: `sha` is the commit the tag points a
 
 **Churn.** A script whose output changes with every release, such as the latest release commit, gets an update PR after every release. That is intended. Keep the output to facts that change when you want a PR.
 
-### 4.5 Reserved section types
+### 4.5 `install`
 
-`install` and `related-projects` are parsed but not generated in v0. `promat-action` fails the whole run if a file contains a region of one of these types. The planned keys are listed for reference only.
+Renders the install command for each package manager from one package list. GitHub Markdown has no tabs, so the first manager's command is shown and the others sit in one collapsed `<details>` block. Each command is its own code block, so each has its own copy button on GitHub:
 
-#### `install`
+````md
+```sh
+pnpm add d3-no-dom d3 linkedom
+```
 
-- `config`: `package`, `heading`, `default-scope` (`prod` | `dev` | `global`), `extra-packages`.
-- `manager` (one per tool): `tool` (`npm` | `pnpm` | `yarn` | `bun`), `scope`, `flags`, `label`, `package`, `extra-packages`.
+<details>
+<summary>npm, yarn, bun</summary>
+
+```sh
+npm install d3-no-dom d3 linkedom
+```
+
+```sh
+yarn add d3-no-dom d3 linkedom
+```
+
+```sh
+bun add d3-no-dom d3 linkedom
+```
+
+</details>
+````
+
+With one manager the region is a single code block. Keep your `## Install` heading outside the region.
+
+**Entry kinds**
+
+- `config` (required): the only entry kind. Only the first `config` line is used.
+
+**Keys**
+
+- `packages` (required): what to install, separated by spaces, in the order to print. Quote the value when it lists more than one package.
+- `managers` (default `"npm pnpm yarn bun"`): the package managers to show, separated by spaces, in order. The first one is the visible command.
+
+Any other key fails the run, unlike §3.4, so a key written today cannot change the output when a later version adds it.
+
+| Manager | Command |
+| --- | --- |
+| `npm` | `npm install <packages>` |
+| `pnpm` | `pnpm add <packages>` |
+| `yarn` | `yarn add <packages>` |
+| `bun` | `bun add <packages>` |
+
+Each package is a name, optionally scoped, optionally followed by `@` and an exact version or a tag: `d3`, `@types/d3`, `d3@7.9.0`, `typescript@next`. Flags (`-D`), ranges (`d3@^7`, `x@>=1`) and protocols (`npm:x`, `file:../x`, `git+https://...`) are rejected for now, because a shell would interpret some of them. Later versions may allow ranges and protocols.
+
+Every command installs regular dependencies. The section renders from the spec alone and does not read `package.json`.
+
+**Example**
+
+```md
+<!-- promat:spec:install deps
+config|packages="d3-no-dom d3 linkedom"|managers="pnpm npm yarn bun"
+-->
+<!-- promat:begin:install deps -->
+<!-- promat:end:install deps -->
+```
+
+### 4.6 Reserved section types
+
+`related-projects` is parsed but not generated in v0. `promat-action` fails the whole run if a file contains a region of this type. The planned keys are listed for reference only.
 
 #### `related-projects`
 
@@ -296,7 +352,7 @@ Each tag is `{ name, sha, date, version }`: `sha` is the commit the tag points a
 
 ## 5. Validation and errors
 
-- Hard failures (the run stops): a spec error in a section, a region without a spec, a reserved section type, a badges section that renders no badges, a `contributors` or `license` section with a missing or invalid key, or a `script` section that throws, has a syntax error, returns no string, emits a `<!-- promat:` comment, exceeds a limit, or runs in a shallow clone.
+- Hard failures (the run stops): a spec error in a section, a region without a spec, a reserved section type, a badges section that renders no badges, a `contributors`, `install` or `license` section with a missing or invalid key, an unknown key in an `install` section, or a `script` section that throws, has a syntax error, returns no string, emits a `<!-- promat:` comment, exceeds a limit, or runs in a shallow clone.
 - Soft failures (warning, badge dropped): an unknown badge type, or invalid badge options such as an unsupported `style` or `period`, or a missing required key.
 - `spec-lex` errors: an unterminated quote, an invalid escape, or an unexpected character.
 - `spec-parse` errors: a missing `|key=value`, a missing `=`, or unquoted spaces in a value.

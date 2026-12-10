@@ -199682,6 +199682,72 @@ const renderLicenseMarkdown = (spec, environment) => {
     const period = holder.endsWith('.') ? '' : '.';
     return `Released under the [${license}](${href}) license. Copyright © ${years} ${holder}${period}`;
 };
+const MANAGER_COMMANDS = {
+    npm: 'npm install',
+    pnpm: 'pnpm add',
+    yarn: 'yarn add',
+    bun: 'bun add',
+};
+const isManager = (value) => Object.hasOwn(MANAGER_COMMANDS, value);
+const DEFAULT_MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'];
+const INSTALL_KEYS = ['packages', 'managers'];
+const PACKAGE_PATTERN = /^(?:@[A-Za-z0-9][\w.-]*\/)?[A-Za-z0-9][\w.-]*(?:@[\w.+-]+)?$/;
+const words = (value) => value.split(/\s+/).filter(Boolean);
+const parsePackages = (value) => {
+    const [first, ...rest] = words(value);
+    if (first === undefined) {
+        throw new SectionRenderError('needs `packages`, for example `packages="react react-dom"`.');
+    }
+    const invalid = [first, ...rest].find(name => !PACKAGE_PATTERN.test(name));
+    if (invalid !== undefined) {
+        throw new SectionRenderError(`has an invalid package "${invalid}" in \`packages\`. Use names such as \`d3\`, \`@types/d3\` or \`d3@7\`, separated by spaces.`);
+    }
+    return [first, ...rest];
+};
+const parseManagers = (value) => {
+    const names = words(value);
+    const managers = [];
+    for (const name of names) {
+        if (!isManager(name)) {
+            throw new SectionRenderError(`has an unknown manager "${name}" in \`managers\`. Use npm, pnpm, yarn or bun.`);
+        }
+        if (managers.includes(name)) {
+            throw new SectionRenderError(`lists "${name}" twice in \`managers\`.`);
+        }
+        managers.push(name);
+    }
+    const [first, ...rest] = managers;
+    if (first === undefined) {
+        throw new SectionRenderError('has an empty `managers`. List managers or leave the key out.');
+    }
+    return [first, ...rest];
+};
+const parseInstallPlan = (params) => {
+    const unknown = Object.keys(params).find(key => !INSTALL_KEYS.includes(key));
+    if (unknown !== undefined) {
+        throw new SectionRenderError(`has an unknown key "${unknown}". Supported keys: ${INSTALL_KEYS.join(', ')}.`);
+    }
+    const managers = params['managers'];
+    return {
+        packages: parsePackages(params['packages'] ?? ''),
+        managers: managers === undefined ? DEFAULT_MANAGERS : parseManagers(managers),
+    };
+};
+const shellBlock = (command) => ['```sh', command, '```'].join('\n');
+const renderInstallMarkdown = (spec) => {
+    const { packages, managers } = parseInstallPlan(configParams(spec));
+    const [first, ...rest] = managers;
+    const block = (manager) => shellBlock(`${MANAGER_COMMANDS[manager]} ${packages.join(' ')}`);
+    if (rest.length === 0) {
+        return block(first);
+    }
+    return [
+        block(first),
+        `<details>\n<summary>${rest.join(', ')}</summary>`,
+        ...rest.map(block),
+        '</details>',
+    ].join('\n\n');
+};
 
 const toScriptContextV1 = (snapshot, environment) => ({
     api: 1,
@@ -200074,7 +200140,7 @@ const evaluatePromatFile = (args) => {
         record: recordSections(currentManifest, generatedManifest, cachedSections),
     };
 };
-const SUPPORTED_SECTION_TYPES = ['badges', 'contributors', 'license', 'script'];
+const SUPPORTED_SECTION_TYPES = ['badges', 'contributors', 'install', 'license', 'script'];
 const renderSectionBody = async (spec, environment, reportMessage) => {
     switch (spec.sectionType) {
         case 'badges': {
@@ -200085,14 +200151,24 @@ const renderSectionBody = async (spec, environment, reportMessage) => {
             return markdown;
         }
         case 'contributors':
+        case 'install':
         case 'license':
         case 'script':
             try {
-                return spec.sectionType === 'script'
-                    ? await renderScriptMarkdown(spec, environment)
-                    : spec.sectionType === 'contributors'
-                        ? renderContributorsMarkdown(spec, environment)
-                        : renderLicenseMarkdown(spec, environment);
+                switch (spec.sectionType) {
+                    case 'contributors':
+                        return renderContributorsMarkdown(spec, environment);
+                    case 'install':
+                        return renderInstallMarkdown(spec);
+                    case 'license':
+                        return renderLicenseMarkdown(spec, environment);
+                    case 'script':
+                        return await renderScriptMarkdown(spec, environment);
+                    default: {
+                        const _exhaustive = spec.sectionType;
+                        return _exhaustive;
+                    }
+                }
             }
             catch (error) {
                 if (error instanceof SectionRenderError) {
@@ -200100,7 +200176,6 @@ const renderSectionBody = async (spec, environment, reportMessage) => {
                 }
                 throw error;
             }
-        case 'install':
         case 'related-projects':
             throw promatError(`section type "${spec.sectionType}" is not supported yet. Supported types: ${SUPPORTED_SECTION_TYPES.join(', ')}.`);
         default: {
@@ -200371,6 +200446,7 @@ exports.parseTagRefs = parseTagRefs;
 exports.readGitSnapshot = readGitSnapshot;
 exports.renderBadgesMarkdown = renderBadgesMarkdown;
 exports.renderContributorsMarkdown = renderContributorsMarkdown;
+exports.renderInstallMarkdown = renderInstallMarkdown;
 exports.renderLicenseMarkdown = renderLicenseMarkdown;
 exports.run = run;
 exports.toScriptContextV1 = toScriptContextV1;

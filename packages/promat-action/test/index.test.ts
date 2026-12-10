@@ -11,6 +11,7 @@ import {
   parsePromatSections,
   parseTagRefs,
   renderBadgesMarkdown,
+  renderInstallMarkdown,
 } from '@promat/promat-action'
 import { describe, expect, it } from 'vitest'
 
@@ -383,18 +384,35 @@ describe('generateMarkdown', () => {
     expect(await generateMarkdown(readme, { year, readGit: async () => snapshot })).toBe(readme)
   })
 
+  it('renders the SPEC.md install example as the sample printed above it', async () => {
+    const spec = readFileSync(new URL('../../parser/SPEC.md', import.meta.url), 'utf8')
+    const installSection = /### 4\.5 `install`[\s\S]*?\n### /.exec(spec)?.[0] ?? ''
+    const sample = /````md\n([\s\S]*?)\n````/.exec(installSection)?.[1]
+    const example =
+      /<!-- promat:spec:install deps[\s\S]*?<!-- promat:end:install deps -->/.exec(
+        installSection
+      )?.[0] ?? ''
+
+    const output = await generateMarkdown(example)
+
+    expect(sample).toContain('pnpm add d3-no-dom d3 linkedom')
+    expect(
+      /<!-- promat:begin:install deps -->\n\n([\s\S]*)\n\n<!-- promat:end/.exec(output)?.[1]
+    ).toBe(sample)
+  })
+
   it('fails for reserved section types', async () => {
     const input = [
-      '<!-- promat:spec:install setup',
-      'config|package=promat',
+      '<!-- promat:spec:related-projects more',
+      'config|title=Related',
       '-->',
-      '<!-- promat:begin:install setup -->',
+      '<!-- promat:begin:related-projects more -->',
       'old content',
-      '<!-- promat:end:install setup -->',
+      '<!-- promat:end:related-projects more -->',
     ].join('\n')
 
     await expect(generateMarkdown(input)).rejects.toThrow(
-      'Supported types: badges, contributors, license'
+      'Supported types: badges, contributors, install, license, script.'
     )
   })
 })
@@ -484,6 +502,186 @@ describe('license sections', () => {
     )
     await expect(generateMarkdown(section('license', 'config|license=MIT'))).rejects.toThrow(
       'needs `holder`'
+    )
+  })
+})
+
+describe('install sections', () => {
+  const d3NoDom = 'config|packages="d3-no-dom d3 linkedom"|managers="pnpm npm yarn bun"'
+  const d3NoDomRegion = [
+    '```sh',
+    'pnpm add d3-no-dom d3 linkedom',
+    '```',
+    '',
+    '<details>',
+    '<summary>npm, yarn, bun</summary>',
+    '',
+    '```sh',
+    'npm install d3-no-dom d3 linkedom',
+    '```',
+    '',
+    '```sh',
+    'yarn add d3-no-dom d3 linkedom',
+    '```',
+    '',
+    '```sh',
+    'bun add d3-no-dom d3 linkedom',
+    '```',
+    '',
+    '</details>',
+  ].join('\n')
+
+  it('shows the first manager and folds the rest into one details block', async () => {
+    const output = await generateMarkdown(section('install', d3NoDom))
+
+    expect(regionOf(output)).toBe(d3NoDomRegion)
+  })
+
+  it.each([
+    ['npm', 'npm install left-pad'],
+    ['pnpm', 'pnpm add left-pad'],
+    ['yarn', 'yarn add left-pad'],
+    ['bun', 'bun add left-pad'],
+  ])('uses the documented command for %s', async (manager, command) => {
+    const output = await generateMarkdown(
+      section('install', `config|packages=left-pad|managers=${manager}`)
+    )
+
+    expect(regionOf(output)).toBe(`\`\`\`sh\n${command}\n\`\`\``)
+  })
+
+  it('defaults to npm, pnpm, yarn and bun', async () => {
+    const output = await generateMarkdown(section('install', 'config|packages=left-pad'))
+
+    expect(regionOf(output)).toMatch(
+      /^```sh\nnpm install left-pad\n```\n\n<details>\n<summary>pnpm, yarn, bun<\/summary>\n/
+    )
+  })
+
+  it('names only the folded managers in the summary', async () => {
+    const output = await generateMarkdown(
+      section('install', 'config|packages=left-pad|managers="bun npm"')
+    )
+
+    expect(regionOf(output)).toMatch(/^```sh\nbun add left-pad\n```\n\n<details>\n<summary>npm<\//)
+  })
+
+  it('keeps scopes, versions and tags as written', async () => {
+    const packages = '@types/d3 d3@7 d3@7.9.0 typescript@next x@1.0.0-beta.1'
+    const output = await generateMarkdown(
+      section('install', `config|packages="${packages}"|managers=npm`)
+    )
+
+    expect(regionOf(output)).toBe(`\`\`\`sh\nnpm install ${packages}\n\`\`\``)
+  })
+
+  it('survives the serializer unchanged, starting from a stale region', async () => {
+    const input = [
+      '## Install',
+      '',
+      '<!-- promat:spec:install deps',
+      d3NoDom,
+      '-->',
+      '<!-- promat:begin:install deps -->',
+      'pnpm add d3-no-dom',
+      '<!-- promat:end:install deps -->',
+      '',
+      '## Usage',
+      '',
+    ].join('\n')
+
+    const once = await generateMarkdown(input)
+
+    expect(once).toBe(
+      [
+        '## Install',
+        '',
+        '<!-- promat:spec:install deps',
+        d3NoDom,
+        '-->',
+        '<!-- promat:begin:install deps -->',
+        '',
+        d3NoDomRegion,
+        '',
+        '<!-- promat:end:install deps -->',
+        '',
+        '## Usage',
+        '',
+      ].join('\n')
+    )
+    expect(await generateMarkdown(once)).toBe(once)
+  })
+
+  it('round-trips in a CRLF file', async () => {
+    const input = section('install', d3NoDom).replaceAll('\n', '\r\n')
+
+    const once = await generateMarkdown(input)
+
+    expect(once).toContain(d3NoDomRegion.replaceAll('\n', '\r\n'))
+    expect(once.replaceAll('\r\n', '')).not.toContain('\n')
+    expect(await generateMarkdown(once)).toBe(once)
+  })
+
+  it('fills an empty region', async () => {
+    const input = section('install', d3NoDom).replace('stale\n', '')
+
+    const once = await generateMarkdown(input)
+
+    expect(regionOf(once)).toBe(d3NoDomRegion)
+    expect(await generateMarkdown(once)).toBe(once)
+  })
+
+  it('writes the bytes the renderer returns', async () => {
+    const parsed = parseSpecBlock(d3NoDom, 'install', 'main')
+    const rendered = renderInstallMarkdown({
+      sectionType: 'install',
+      sectionId: 'main',
+      specText: d3NoDom,
+      dynamic: false,
+      entries: parsed.entries,
+      errors: parsed.errors,
+    })
+
+    const output = await generateMarkdown(section('install', d3NoDom))
+
+    expect(regionOf(output)).toBe(rendered)
+  })
+
+  it.each([
+    ['config|managers=npm', 'needs `packages`, for example `packages="react react-dom"`.'],
+    ['config|packages=""', 'needs `packages`'],
+    ['badge|packages=d3', 'needs `packages`'],
+    ['config|packages="-D vitest"', 'has an invalid package "-D" in `packages`.'],
+    ['config|packages=a,b', 'invalid package "a,b"'],
+    ['config|packages=npm:x', 'invalid package "npm:x"'],
+    ['config|packages=git+https://x/y', 'invalid package "git+https://x/y"'],
+    ['config|packages=file:../x', 'invalid package "file:../x"'],
+    ['config|packages=d3@^7', 'invalid package "d3@^7"'],
+    ['config|packages=d3@~7', 'invalid package "d3@~7"'],
+    ['config|packages="x@>=1"', 'invalid package "x@>=1"'],
+    [
+      'config|packages=d3|managers=""',
+      'has an empty `managers`. List managers or leave the key out.',
+    ],
+    [
+      'config|packages=d3|managers=deno',
+      'has an unknown manager "deno" in `managers`. Use npm, pnpm, yarn or bun.',
+    ],
+    ['config|packages=d3|managers="npm npm"', 'lists "npm" twice in `managers`.'],
+    ['config|packages=d3|managers=toString', 'unknown manager "toString"'],
+    [
+      'config|packages=d3|dev=true',
+      'has an unknown key "dev". Supported keys: packages, managers.',
+    ],
+  ])('rejects %s', async (spec, message) => {
+    await expect(generateMarkdown(section('install', spec))).rejects.toThrow(message)
+  })
+
+  it('names the section in the error', async () => {
+    await expect(
+      generateMarkdown(section('install', 'config|packages=d3|dev=true'))
+    ).rejects.toThrow(
+      'Promat action error: install section "main" has an unknown key "dev". Supported keys: packages, managers.'
     )
   })
 })

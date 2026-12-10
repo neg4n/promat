@@ -37,6 +37,7 @@ import { renderScriptMarkdown } from './script-section'
 import {
   type RenderEnvironment,
   renderContributorsMarkdown,
+  renderInstallMarkdown,
   renderLicenseMarkdown,
   SectionRenderError,
 } from './sections'
@@ -49,7 +50,12 @@ export { evaluateScript, SCRIPT_LIMITS } from './script-engine'
 export type { ScriptContextV1 } from './script-section'
 export { toScriptContextV1 } from './script-section'
 export type { RenderEnvironment } from './sections'
-export { formatYearRange, renderContributorsMarkdown, renderLicenseMarkdown } from './sections'
+export {
+  formatYearRange,
+  renderContributorsMarkdown,
+  renderInstallMarkdown,
+  renderLicenseMarkdown,
+} from './sections'
 
 export type SectionInfo = Readonly<{
   key: string
@@ -558,7 +564,7 @@ export const evaluatePromatFile = (args: {
   }
 }
 
-const SUPPORTED_SECTION_TYPES = ['badges', 'contributors', 'license', 'script'] as const
+const SUPPORTED_SECTION_TYPES = ['badges', 'contributors', 'install', 'license', 'script'] as const
 
 const renderSectionBody = async (
   spec: PromatSectionSpec,
@@ -574,21 +580,30 @@ const renderSectionBody = async (
       return markdown
     }
     case 'contributors':
+    case 'install':
     case 'license':
     case 'script':
       try {
-        return spec.sectionType === 'script'
-          ? await renderScriptMarkdown(spec, environment)
-          : spec.sectionType === 'contributors'
-            ? renderContributorsMarkdown(spec, environment)
-            : renderLicenseMarkdown(spec, environment)
+        switch (spec.sectionType) {
+          case 'contributors':
+            return renderContributorsMarkdown(spec, environment)
+          case 'install':
+            return renderInstallMarkdown(spec)
+          case 'license':
+            return renderLicenseMarkdown(spec, environment)
+          case 'script':
+            return await renderScriptMarkdown(spec, environment)
+          default: {
+            const _exhaustive: never = spec.sectionType
+            return _exhaustive
+          }
+        }
       } catch (error) {
         if (error instanceof SectionRenderError) {
           throw promatError(`${spec.sectionType} section "${spec.sectionId}" ${error.message}`)
         }
         throw error
       }
-    case 'install':
     case 'related-projects':
       throw promatError(
         `section type "${spec.sectionType}" is not supported yet. Supported types: ${SUPPORTED_SECTION_TYPES.join(', ')}.`
