@@ -1,6 +1,6 @@
 # promat-action
 
-Promat Action regenerates Promat-managed sections (badges, contributors, license, script) in Markdown files, extends copyright years in license files, and opens a pull request when anything changes.
+Promat Action regenerates Promat-managed sections (badges, contributors, install, license, script) in Markdown files, extends copyright years in license files, and opens a pull request when anything changes.
 
 ## Reusable Workflow
 

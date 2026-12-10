@@ -109,3 +109,112 @@ export const renderLicenseMarkdown = (
   const period = holder.endsWith('.') ? '' : '.'
   return `Released under the [${license}](${href}) license. Copyright © ${years} ${holder}${period}`
 }
+
+/** The command that installs regular dependencies, per package manager. */
+const MANAGER_COMMANDS = {
+  npm: 'npm install',
+  pnpm: 'pnpm add',
+  yarn: 'yarn add',
+  bun: 'bun add',
+} as const satisfies Record<string, string>
+
+type Manager = keyof typeof MANAGER_COMMANDS
+
+/** Own keys only: `in` would accept `toString`. */
+const isManager = (value: string): value is Manager => Object.hasOwn(MANAGER_COMMANDS, value)
+
+type NonEmpty<T> = readonly [T, ...T[]]
+
+/** Fixed: a manager added to MANAGER_COMMANDS later must not change what existing specs render. */
+const DEFAULT_MANAGERS: NonEmpty<Manager> = ['npm', 'pnpm', 'yarn', 'bun']
+
+const INSTALL_KEYS: ReadonlyArray<string> = ['packages', 'managers']
+
+/**
+ * A package name, optionally scoped, optionally with `@` and an exact version or a tag.
+ * No flags, protocols or ranges: `^`, `~`, `>` and `<` mean something to a shell.
+ */
+const PACKAGE_PATTERN = /^(?:@[A-Za-z0-9][\w.-]*\/)?[A-Za-z0-9][\w.-]*(?:@[\w.+-]+)?$/
+
+/** The spec after validation. Rendering never reads raw params. */
+type InstallPlan = Readonly<{
+  packages: NonEmpty<string>
+  /** The first manager is the visible command. */
+  managers: NonEmpty<Manager>
+}>
+
+const words = (value: string): ReadonlyArray<string> => value.split(/\s+/).filter(Boolean)
+
+const parsePackages = (value: string): NonEmpty<string> => {
+  const [first, ...rest] = words(value)
+  if (first === undefined) {
+    throw new SectionRenderError('needs `packages`, for example `packages="react react-dom"`.')
+  }
+  const invalid = [first, ...rest].find(name => !PACKAGE_PATTERN.test(name))
+  if (invalid !== undefined) {
+    throw new SectionRenderError(
+      `has an invalid package "${invalid}" in \`packages\`. Use names such as \`d3\`, \`@types/d3\` or \`d3@7\`, separated by spaces.`
+    )
+  }
+  return [first, ...rest]
+}
+
+const parseManagers = (value: string): NonEmpty<Manager> => {
+  const names = words(value)
+  const managers: Manager[] = []
+  for (const name of names) {
+    if (!isManager(name)) {
+      throw new SectionRenderError(
+        `has an unknown manager "${name}" in \`managers\`. Use npm, pnpm, yarn or bun.`
+      )
+    }
+    if (managers.includes(name)) {
+      throw new SectionRenderError(`lists "${name}" twice in \`managers\`.`)
+    }
+    managers.push(name)
+  }
+  const [first, ...rest] = managers
+  if (first === undefined) {
+    throw new SectionRenderError('has an empty `managers`. List managers or leave the key out.')
+  }
+  return [first, ...rest]
+}
+
+/** Unlike other sections, `install` rejects unknown keys, so a key written before it ships cannot change output later. */
+const parseInstallPlan = (params: Params): InstallPlan => {
+  const unknown = Object.keys(params).find(key => !INSTALL_KEYS.includes(key))
+  if (unknown !== undefined) {
+    throw new SectionRenderError(
+      `has an unknown key "${unknown}". Supported keys: ${INSTALL_KEYS.join(', ')}.`
+    )
+  }
+  const managers = params['managers']
+  return {
+    packages: parsePackages(params['packages'] ?? ''),
+    managers: managers === undefined ? DEFAULT_MANAGERS : parseManagers(managers),
+  }
+}
+
+/** Validated packages hold no backticks, so a three-backtick fence always holds the command. */
+const shellBlock = (command: string): string => ['```sh', command, '```'].join('\n')
+
+/**
+ * Renders one install command per package manager: the first as a code block, the others as
+ * code blocks inside one collapsed `<details>`. GitHub renders the blocks inside only with
+ * the blank line after `</summary>`.
+ */
+export const renderInstallMarkdown = (spec: PromatDslSectionSpec): string => {
+  const { packages, managers } = parseInstallPlan(configParams(spec))
+  const [first, ...rest] = managers
+  const block = (manager: Manager) =>
+    shellBlock(`${MANAGER_COMMANDS[manager]} ${packages.join(' ')}`)
+  if (rest.length === 0) {
+    return block(first)
+  }
+  return [
+    block(first),
+    `<details>\n<summary>${rest.join(', ')}</summary>`,
+    ...rest.map(block),
+    '</details>',
+  ].join('\n\n')
+}
