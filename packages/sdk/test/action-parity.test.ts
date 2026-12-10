@@ -1,0 +1,90 @@
+// Guards for what this package copies from promat-action: the section scan and the vocabularies
+// it counts against. Each test fails when the action changes and the SDK does not follow.
+import { readFileSync } from 'node:fs'
+import { availableVariantsMap, type StaticBadgeOptions } from '@igorklepacki/github-badges'
+import { parsePromatSections, renderInstallMarkdown } from '@promat/promat-action'
+import { type BADGE_STYLES, BADGE_TYPES, INSTALL_MANAGERS, parseReadmeUsage } from '@promat/sdk'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+
+const fixture = (name: string): string =>
+  readFileSync(new URL(`./fixtures/readmes/${name}`, import.meta.url), 'utf8')
+
+const EDGE_CASES = [
+  '<!-- promat:spec:badges a',
+  'static|label=a',
+  '-->',
+  '<!-- promat:begin:license no-spec -->',
+  '<!-- promat:end:license no-spec -->',
+  '<!-- promat:spec:badges a dynamic=true',
+  'static|label=b',
+  '-->',
+  '<!-- promat:begin:badges a -->',
+  '```md',
+  '<!-- promat:spec:license fenced',
+  'config|license=MIT|holder=A',
+  '-->',
+  '<!-- promat:begin:license fenced -->',
+  '<!-- promat:end:license fenced -->',
+  '````',
+  '<!-- promat:end:badges a -->',
+  '<!-- promat:spec:script late',
+  "export default () => ''",
+  '-->',
+  '<!-- promat:end:script late -->',
+  '<!-- promat:begin:script late -->',
+  '<!-- promat:spec:contributors twice',
+  'config|repository=a/b',
+  '-->',
+  '<!-- promat:begin:contributors twice -->',
+  '<!-- promat:begin:contributors twice -->',
+  '  <!-- promat:end:contributors twice -->  ',
+].join('\r\n')
+
+describe('section scan parity with promat-action', () => {
+  it.each([
+    ['promat-root.md', fixture('promat-root.md')],
+    ['promat-action.md', fixture('promat-action.md')],
+    ['edge cases', EDGE_CASES],
+  ])('finds the sections the action finds in %s', (_name, markdown) => {
+    // The action also lists regions without a spec (it renders nothing for them); the SDK does not count them.
+    const action = parsePromatSections(markdown)
+      .filter(section => section.specText !== '')
+      .map(section => ({ key: section.key, dynamic: section.dynamic }))
+    const sdk = parseReadmeUsage(markdown).map(section => ({
+      key: `${section.type}:${section.id}`,
+      dynamic: section.dynamic,
+    }))
+
+    expect(action.length).toBeGreaterThan(0)
+    expect(sdk).toEqual(action)
+  })
+})
+
+describe('vocabularies', () => {
+  it('knows the badge types the action can render', () => {
+    expect([...BADGE_TYPES].sort()).toEqual(Object.keys(availableVariantsMap).sort())
+  })
+
+  it('knows the badge styles the action can render', () => {
+    expectTypeOf<(typeof BADGE_STYLES)[number]>().toEqualTypeOf<
+      NonNullable<StaticBadgeOptions['style']>
+    >()
+  })
+
+  it('knows the install managers, in the order the action uses when none are listed', () => {
+    const spec = (params: Readonly<Record<string, string>>) => ({
+      sectionType: 'install' as const,
+      sectionId: 'deps',
+      specText: '',
+      dynamic: false,
+      entries: [{ kind: 'config', params, line: 1, original: '' }],
+      errors: [],
+    })
+
+    const rendered = renderInstallMarkdown(spec({ packages: 'x' }))
+    const shown = [...rendered.matchAll(/^(\w+) (?:install|add) x$/gm)].map(match => match[1])
+
+    expect(shown).toEqual([...INSTALL_MANAGERS])
+    expect(() => renderInstallMarkdown(spec({ packages: 'x', managers: 'deno' }))).toThrow()
+  })
+})
