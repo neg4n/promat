@@ -197206,6 +197206,23 @@ const bumpCopyrightYears = (text, year) => {
         .join(lineEnding);
 };
 
+const resolvePaths = async (patterns, cwd = process.cwd()) => {
+    const lines = patterns
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(line => line && !line.startsWith('#'));
+    const include = lines.filter(line => !line.startsWith('!'));
+    const exclude = lines.filter(line => line.startsWith('!')).map(line => line.slice(1));
+    const files = [];
+    for await (const entry of fs$3.glob(include, { cwd, exclude, withFileTypes: true })) {
+        if (entry.isFile()) {
+            files.push(path$4.join(entry.parentPath, entry.name));
+        }
+    }
+    return files.sort();
+};
+const listFiles = async (root) => resolvePaths('**/*', root);
+
 var dist;
 var hasRequiredDist;
 
@@ -200163,19 +200180,6 @@ const buildCacheKey = (repo, base, readmeInput, suffix) => {
     }
     return parts.join('-');
 };
-const resolvePaths = async (pattern) => {
-    const globber = await create$1(pattern, {
-        followSymbolicLinks: false,
-    });
-    return globber.glob();
-};
-const collectArtifactFiles = async (root) => {
-    const globber = await create$1(`${root.replace(/\\/g, '/')}/**/*`, {
-        followSymbolicLinks: false,
-    });
-    const matches = (await globber.glob());
-    return matches.filter(entry => !entry.endsWith(path$4.sep));
-};
 const buildEnv = (env) => {
     return Object.fromEntries(Object.entries(env).filter(([, value]) => typeof value === 'string'));
 };
@@ -200297,7 +200301,7 @@ const run = async () => {
         debug(`Cache save skipped: ${String(error)}`);
     }
     const artifactClient = new DefaultArtifactClient();
-    const artifactFiles = [...(await collectArtifactFiles(artifactDir))];
+    const artifactFiles = [...(await listFiles(artifactDir))];
     if (artifactFiles.length > 0) {
         await artifactClient.uploadArtifact('promat-action-output', artifactFiles, artifactDir);
     }
