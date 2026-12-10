@@ -1,0 +1,160 @@
+{
+  "data": {
+    "rateLimit": {
+      "cost": 1,
+      "remaining": 4968,
+      "resetAt": "2026-12-10T19:48:37Z"
+    },
+    "repositoryOwner": {
+      "repositories": {
+        "totalCount": 35,
+        "pageInfo": {
+          "hasNextPage": false,
+          "endCursor": "Y3Vyc29yOnYyOpK0MjAxOS0xMi0wOVQyMzoyNjo0OVrODYGk7g=="
+        },
+        "nodes": [
+          {
+            "id": "R_kgDOQvY00g",
+            "nameWithOwner": "neg4n/promat"
+          },
+          {
+            "id": "R_kgDOP5GhqQ",
+            "nameWithOwner": "neg4n/neg4n-github-badges"
+          },
+          {
+            "id": "R_kgDOPADHNw",
+            "nameWithOwner": "neg4n/remark-github-markdown-alerts"
+          },
+          {
+            "id": "R_kgDOP5GaeA",
+            "nameWithOwner": "neg4n/remark-rehype-github-markdown-theme-aware-assets"
+          },
+          {
+            "id": "R_kgDOO_8N4A",
+            "nameWithOwner": "neg4n/good-typescript-library-template"
+          },
+          {
+            "id": "R_kgDOWNoREw",
+            "nameWithOwner": "neg4n/terminal-markdown-render"
+          },
+          {
+            "id": "R_kgDOWNkJRw",
+            "nameWithOwner": "neg4n/marked-github-markdown-alerts"
+          },
+          {
+            "id": "R_kgDOTizapw",
+            "nameWithOwner": "neg4n/nobsprompt"
+          },
+          {
+            "id": "R_kgDOQFGJWA",
+            "nameWithOwner": "neg4n/image-square-wizard"
+          },
+          {
+            "id": "R_kgDOTGQt0g",
+            "nameWithOwner": "neg4n/agent-skills"
+          },
+          {
+            "id": "R_kgDOTFT-Lw",
+            "nameWithOwner": "neg4n/purish"
+          },
+          {
+            "id": "R_kgDOMyAzCQ",
+            "nameWithOwner": "neg4n/the-golden-vim"
+          },
+          {
+            "id": "R_kgDOQzNjWw",
+            "nameWithOwner": "neg4n/peachpuff.tmTheme"
+          },
+          {
+            "id": "R_kgDOQkc_1Q",
+            "nameWithOwner": "neg4n/good-typescript-libraries-template"
+          },
+          {
+            "id": "R_kgDOMjYyjw",
+            "nameWithOwner": "neg4n/video-dummy"
+          },
+          {
+            "id": "MDEwOlJlcG9zaXRvcnkzOTkyNDc5Mjc=",
+            "nameWithOwner": "neg4n/faviconize"
+          },
+          {
+            "id": "R_kgDOQI-7WA",
+            "nameWithOwner": "neg4n/murphy.tmTheme"
+          },
+          {
+            "id": "R_kgDOQIFiRA",
+            "nameWithOwner": "neg4n/muad"
+          },
+          {
+            "id": "R_kgDOPeqytw",
+            "nameWithOwner": "neg4n/bitf"
+          },
+          {
+            "id": "R_kgDOO8O2qw",
+            "nameWithOwner": "neg4n/wdmt"
+          },
+          {
+            "id": "R_kgDOMKYO9Q",
+            "nameWithOwner": "neg4n/d3-no-dom"
+          },
+          {
+            "id": "R_kgDOLjCdmg",
+            "nameWithOwner": "neg4n/twmerge-bg-color-bug"
+          },
+          {
+            "id": "R_kgDOIO0HZw",
+            "nameWithOwner": "neg4n/obj-serialize"
+          },
+          {
+            "id": "MDEwOlJlcG9zaXRvcnk0MDYxNzA1OTA=",
+            "nameWithOwner": "neg4n/next-api-compose"
+          },
+          {
+            "id": "MDEwOlJlcG9zaXRvcnkzOTQ5NTY1NTc=",
+            "nameWithOwner": "neg4n/next-hcaptcha"
+          },
+          {
+            "id": "R_kgDOIxWbTw",
+            "nameWithOwner": "neg4n/poimandres-warp"
+          },
+          {
+            "id": "MDEwOlJlcG9zaXRvcnkyODMzNDg5MjU=",
+            "nameWithOwner": "neg4n/si18n"
+          },
+          {
+            "id": "R_kgDOGJZVDQ",
+            "nameWithOwner": "neg4n/next-api-og-image"
+          },
+          {
+            "id": "R_kgDOH1AXHA",
+            "nameWithOwner": "neg4n/version-bump"
+          },
+          {
+            "id": "MDEwOlJlcG9zaXRvcnkyOTUyNTA1NzM=",
+            "nameWithOwner": "neg4n/scripts"
+          },
+          {
+            "id": "MDEwOlJlcG9zaXRvcnkyNjU0NDg5MTM=",
+            "nameWithOwner": "neg4n/trickster"
+          },
+          {
+            "id": "MDEwOlJlcG9zaXRvcnkyOTg2MTYyNTc=",
+            "nameWithOwner": "neg4n/github-contact-badges"
+          },
+          {
+            "id": "MDEwOlJlcG9zaXRvcnkyOTcyNzg1OTA=",
+            "nameWithOwner": "neg4n/dotfiles-linux"
+          },
+          {
+            "id": "MDEwOlJlcG9zaXRvcnkyNDU5MTYxMTE=",
+            "nameWithOwner": "neg4n/nmu"
+          },
+          {
+            "id": "MDEwOlJlcG9zaXRvcnkyMjY2MDAxNzQ=",
+            "nameWithOwner": "neg4n/revenant"
+          }
+        ]
+      }
+    }
+  }
+}

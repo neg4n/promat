@@ -1,0 +1,60 @@
+{
+  "data": {
+    "rateLimit": {
+      "cost": 1,
+      "remaining": 4999,
+      "resetAt": "2026-12-10T20:50:06Z"
+    },
+    "repository": {
+      "refs": {
+        "nodes": [
+          {
+            "name": "v0.3.2",
+            "target": {
+              "oid": "2c3736936f0dc53d14e99c12088a3406b9a13825",
+              "target": {
+                "oid": "8b3bc074a74b80dcf518b0844407c58ed5cab109"
+              }
+            }
+          },
+          {
+            "name": "v0.3.1",
+            "target": {
+              "oid": "ee64917b13d98568be955caa46330c302ea351f5",
+              "target": {
+                "oid": "7f274f976c0836f9fb7a84093b175bcf5dac3404"
+              }
+            }
+          },
+          {
+            "name": "v0.3.0",
+            "target": {
+              "oid": "c4eca851d2a30d4082e4a896539aa7f176f25196",
+              "target": {
+                "oid": "18d36fdc4680da04374ead1cb998dc718f2f81a5"
+              }
+            }
+          },
+          {
+            "name": "v0.2.2",
+            "target": {
+              "oid": "612e8db82d62f298aed2c814f06cfdad274499d7",
+              "target": {
+                "oid": "462bef2fffdbf62ec358810c09ecd82a3518932e"
+              }
+            }
+          },
+          {
+            "name": "v0.2.1",
+            "target": {
+              "oid": "dceaac25ccb9add134a44c411f1038f569497796",
+              "target": {
+                "oid": "19ba3bc43b203d7d757b2afec7ec58ab55b57acc"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
