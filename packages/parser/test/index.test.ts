@@ -1,4 +1,4 @@
-import { makeSpecKey, parsePromatComment, parseSpecBlock } from '@promat/parser'
+import { makeSpecKey, parsePromatComment, parseScriptBody, parseSpecBlock } from '@promat/parser'
 import { describe, expect, it } from 'vitest'
 
 describe('parsePromatComment', () => {
@@ -375,5 +375,71 @@ describe('parseSpecBlock errors', () => {
     expect(result.errors).toHaveLength(1)
     expect(result.errors[0]?.kind).toBe('spec-lex')
     expect(result.errors[0]?.location?.line).toBe(1)
+  })
+})
+
+describe('script sections', () => {
+  it('reads the body of a script spec verbatim', () => {
+    const body = [
+      'export default ({ git }) => {',
+      '  const line = \'a|b=c "quoted"\'',
+      '',
+      '  return line',
+      '}',
+    ].join('\n')
+
+    const comment = parsePromatComment(`<!-- promat:spec:script pin\n${body}\n\n-->`)
+
+    expect(comment).toEqual({
+      kind: 'spec',
+      sectionType: 'script',
+      sectionId: 'pin',
+      specText: body,
+      dynamic: false,
+    })
+    expect(parseScriptBody(body, 'pin')).toEqual([])
+  })
+
+  it('pairs script regions like any other section', () => {
+    expect(parsePromatComment('<!-- promat:begin:script pin -->')).toEqual({
+      kind: 'begin',
+      sectionType: 'script',
+      sectionId: 'pin',
+    })
+  })
+
+  it('rejects an empty body', () => {
+    const errors = parseScriptBody('  \n', 'pin')
+
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toMatchObject({
+      kind: 'spec-script',
+      sectionType: 'script',
+      sectionId: 'pin',
+    })
+  })
+
+  it.each([
+    ['```yaml', 2],
+    ['   ~~~', 2],
+    ['````', 2],
+  ])('rejects a line that opens a code fence: %s', (fence, line) => {
+    const errors = parseScriptBody(`export default () => \`\n${fence}\nx\n\``, 'pin')
+
+    expect(errors).toHaveLength(1)
+    expect(errors[0]?.kind).toBe('spec-script')
+    expect(errors[0]?.location?.line).toBe(line)
+    expect(errors[0]?.message).toContain(`line ${line}`)
+  })
+
+  it('accepts fences that the region scanner does not see as fences', () => {
+    expect(parseScriptBody("export default () => '```yaml'\n    ```\n  `` x", 'pin')).toEqual([])
+  })
+
+  it('rejects a body over 32 KiB', () => {
+    const body = `export default () => '${'x'.repeat(32 * 1024)}'`
+
+    expect(parseScriptBody(body, 'pin').map(error => error.kind)).toEqual(['spec-script'])
+    expect(parseScriptBody(`export default () => '${'x'.repeat(30 * 1024)}'`, 'pin')).toEqual([])
   })
 })

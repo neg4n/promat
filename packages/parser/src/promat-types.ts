@@ -4,6 +4,11 @@ export type PromatSectionType =
   | 'install'
   | 'license'
   | 'related-projects'
+  | 'script'
+
+/** Section types whose spec body is source code instead of `kind|key=value` lines. */
+export type ScriptSectionType = Extract<PromatSectionType, 'script'>
+export type DslSectionType = Exclude<PromatSectionType, ScriptSectionType>
 
 export type SpecEntry = Readonly<{
   kind: string
@@ -12,7 +17,7 @@ export type SpecEntry = Readonly<{
   original: string
 }>
 
-export type PromatErrorKind = 'spec-lex' | 'spec-parse'
+export type PromatErrorKind = 'spec-lex' | 'spec-parse' | 'spec-script'
 
 export type PromatErrorLocation = Readonly<{
   offset: number
@@ -49,6 +54,7 @@ export const PROMAT_SECTION_TYPES: ReadonlyArray<PromatSectionType> = [
   'install',
   'license',
   'related-projects',
+  'script',
 ]
 
 export const toSectionType = (value: string): PromatSectionType | undefined =>

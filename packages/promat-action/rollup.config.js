@@ -16,6 +16,8 @@ export default defineConfig({
     file: nxAwarePath('./dist/index.cjs', import.meta.url),
     format: 'cjs',
     exports: 'auto',
+    // The QuickJS loader uses dynamic imports; they must land in the one file too.
+    inlineDynamicImports: true,
   },
   plugins: [
     nodeResolve({ preferBuiltins: true }),

@@ -1,4 +1,4 @@
-import { remarkPromat } from '@promat/core'
+import { type PromatSectionContext, remarkPromat } from '@promat/core'
 import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import remarkStringify from 'remark-stringify'
@@ -7,12 +7,13 @@ import { describe, expect, it } from 'vitest'
 
 const processMarkdown = async (
   input: string,
-  onSection: Parameters<typeof remarkPromat>[0]['onSection']
+  onSection: Parameters<typeof remarkPromat>[0]['onSection'],
+  onError?: Parameters<typeof remarkPromat>[0]['onError']
 ) => {
   const file = await unified()
     .use(remarkParse)
     .use(remarkGfm)
-    .use(remarkPromat, { onSection })
+    .use(remarkPromat, { onSection, ...(onError ? { onError } : {}) })
     .use(remarkStringify, {
       bullet: '-',
       fences: true,
@@ -93,11 +94,40 @@ describe('remarkPromat', () => {
 
     await processMarkdown(input, ctx => {
       specText = ctx.spec?.specText
-      entryKinds = ctx.spec?.entries.map(entry => entry.kind) ?? []
+      entryKinds =
+        ctx.spec && ctx.spec.sectionType !== 'script'
+          ? ctx.spec.entries.map(entry => entry.kind)
+          : []
       return ctx.keep()
     })
 
     expect(specText).toBe('static|label=CI|message=passing')
     expect(entryKinds).toEqual(['static'])
+  })
+
+  it('hands a script spec over as source and reports its body errors', async () => {
+    const body = ['export default () => `', '```yaml', 'x: 1', '```', '`'].join('\n')
+    const input = [
+      `<!-- promat:spec:script pin\n${body}\n-->`,
+      '<!-- promat:begin:script pin -->',
+      '<!-- promat:end:script pin -->',
+    ].join('\n')
+    const reported: string[] = []
+
+    let seen: PromatSectionContext['spec']
+    await processMarkdown(
+      input,
+      ctx => {
+        seen = ctx.spec
+        return ctx.keep()
+      },
+      error => reported.push(error.kind)
+    )
+
+    expect(seen?.sectionType).toBe('script')
+    expect(seen?.specText).toBe(body)
+    expect(seen && 'entries' in seen).toBe(false)
+    expect(seen?.errors.map(error => error.location?.line)).toEqual([2, 4])
+    expect(reported).toEqual(['spec-script', 'spec-script'])
   })
 })

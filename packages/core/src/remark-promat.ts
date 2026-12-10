@@ -1,9 +1,12 @@
 import {
+  type DslSectionType,
   makeSpecKey,
   type PromatError,
   type PromatSectionType,
   parsePromatComment,
+  parseScriptBody,
   parseSpecBlock,
+  type ScriptSectionType,
 } from '@promat/parser'
 import type { Root } from 'mdast'
 import { fromMarkdown } from 'mdast-util-from-markdown'
@@ -21,14 +24,20 @@ export type PromatRemarkOptions = Readonly<{
 
 type ParsedSpec = ReturnType<typeof parseSpecBlock>
 
-export type PromatSectionSpec = Readonly<{
-  sectionType: PromatSectionType
+type SpecCommon = Readonly<{
   sectionId: string
   specText: string
   dynamic: boolean
-  entries: ParsedSpec['entries']
-  errors: ParsedSpec['errors']
+  errors: ReadonlyArray<PromatError>
 }>
+
+export type PromatDslSectionSpec = SpecCommon &
+  Readonly<{ sectionType: DslSectionType; entries: ParsedSpec['entries'] }>
+
+/** The script source is `specText`; the DSL parser never sees it, so there are no entries. */
+export type PromatScriptSectionSpec = SpecCommon & Readonly<{ sectionType: ScriptSectionType }>
+
+export type PromatSectionSpec = PromatDslSectionSpec | PromatScriptSectionSpec
 
 export type PromatSectionContent = string | Node | ReadonlyArray<Node> | PromatHtmlResult
 
@@ -59,23 +68,15 @@ export type PromatSectionHandler = (
   | PromatSectionContent
   | undefined
 
-type PromatSpecEntry = Readonly<{
-  sectionType: PromatSectionType
-  sectionId: string
-  specText: string
-  parsed: ParsedSpec
-  dynamic: boolean
-}>
-
 const reportSpecErrors = (
-  parsed: ParsedSpec,
+  errors: ReadonlyArray<PromatError>,
   options: PromatRemarkOptions,
   file: { message: (reason: string, place?: Point) => unknown },
   sectionType: PromatSectionType,
   sectionId: string,
   nodePosition?: { start: Point; end?: Point }
 ) => {
-  for (const error of parsed.errors) {
+  for (const error of errors) {
     options.onError?.(error)
 
     const reason = `Promat spec error in ${sectionType} ${sectionId}: ${error.message}`
@@ -237,7 +238,7 @@ const findMatchingEnd = (
 
 const collectSpecs = (
   parent: Parent,
-  specs: Map<string, PromatSpecEntry>,
+  specs: Map<string, PromatSectionSpec>,
   file: { message: (reason: string, place?: Point) => unknown },
   options: PromatRemarkOptions
 ) => {
@@ -251,24 +252,26 @@ const collectSpecs = (
       if (typeof htmlNode.value === 'string') {
         const comment = parsePromatComment(htmlNode.value)
         if (comment?.kind === 'spec') {
-          const specText = comment.specText
-          const parsed = parseSpecBlock(specText, comment.sectionType, comment.sectionId)
+          const { sectionType, sectionId, specText, dynamic } = comment
+          const spec: PromatSectionSpec =
+            sectionType === 'script'
+              ? {
+                  sectionType,
+                  sectionId,
+                  specText,
+                  dynamic,
+                  errors: parseScriptBody(specText, sectionId),
+                }
+              : {
+                  sectionType,
+                  sectionId,
+                  specText,
+                  dynamic,
+                  ...parseSpecBlock(specText, sectionType, sectionId),
+                }
 
-          reportSpecErrors(
-            parsed,
-            options,
-            file,
-            comment.sectionType,
-            comment.sectionId,
-            htmlNode.position
-          )
-          specs.set(makeSpecKey(comment.sectionType, comment.sectionId), {
-            sectionType: comment.sectionType,
-            sectionId: comment.sectionId,
-            specText,
-            parsed,
-            dynamic: comment.dynamic,
-          })
+          reportSpecErrors(spec.errors, options, file, sectionType, sectionId, htmlNode.position)
+          specs.set(makeSpecKey(sectionType, sectionId), spec)
         }
       }
     }
@@ -281,7 +284,7 @@ const collectSpecs = (
 
 const processParent = async (
   parent: Parent,
-  specs: Map<string, PromatSpecEntry>,
+  specs: Map<string, PromatSectionSpec>,
   file: { message: (message: string) => void },
   options: PromatRemarkOptions
 ) => {
@@ -304,22 +307,11 @@ const processParent = async (
           )
           if (endIndex !== -1) {
             const specKey = makeSpecKey(comment.sectionType, comment.sectionId)
-            const specEntry = specs.get(specKey)
+            const spec = specs.get(specKey)
 
             const insertIndex = index + 1
             const deleteCount = endIndex - insertIndex
             const previousNodes = children.slice(insertIndex, endIndex)
-
-            const spec = specEntry
-              ? {
-                  sectionType: specEntry.sectionType,
-                  sectionId: specEntry.sectionId,
-                  specText: specEntry.specText,
-                  dynamic: specEntry.dynamic,
-                  entries: specEntry.parsed.entries,
-                  errors: specEntry.parsed.errors,
-                }
-              : undefined
 
             const context: PromatSectionContext = {
               sectionType: comment.sectionType,
@@ -371,7 +363,7 @@ export const remarkPromat: Plugin<[PromatRemarkOptions]> = options => {
   }
 
   return async (tree, file) => {
-    const specs = new Map<string, PromatSpecEntry>()
+    const specs = new Map<string, PromatSectionSpec>()
 
     if (tree && typeof tree === 'object' && 'children' in tree) {
       collectSpecs(tree as Parent, specs, file, options)
