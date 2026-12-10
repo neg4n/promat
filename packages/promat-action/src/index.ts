@@ -664,12 +664,15 @@ export const generateMarkdown = async (
     ...(options.readGit ? { readGit: options.readGit } : {}),
     ...(options.readLinkedFile ? { readLinkedFile: options.readLinkedFile } : {}),
   }
+  const recognized = new Set<string>()
   const file = await unified()
     .use(remarkParse)
     .use(remarkGfm)
     .use(remarkPromat, {
-      onSection: async (context: PromatSectionContext) =>
-        renderSection(context, environment, message => onMessage?.(message)),
+      onSection: async (context: PromatSectionContext) => {
+        recognized.add(makeSpecKey(context.sectionType, context.sectionId))
+        return renderSection(context, environment, message => onMessage?.(message))
+      },
       onError: (error: PromatError) => {
         onMessage?.(error.message)
       },
@@ -683,6 +686,15 @@ export const generateMarkdown = async (
 
   for (const message of file.messages) {
     onMessage?.(message.message)
+  }
+
+  // An HTML block such as `</details>` swallows a comment on the next line, so remark never sees
+  // that region and its stale content would stay. The line scan still finds it.
+  const hidden = parsePromatSections(input).find(section => !recognized.has(section.key))
+  if (hidden) {
+    throw promatError(
+      `section "${hidden.key}" was not recognized as a region. Put a blank line between raw HTML and the promat comment right after it.`
+    )
   }
 
   return spliceManagedRegions(input, String(file))
