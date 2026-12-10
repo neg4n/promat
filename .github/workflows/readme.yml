@@ -22,6 +22,4 @@ jobs:
       pull-requests: write
     uses: ./.github/workflows/promat.yml
     with:
-      readme: |
-        README.md
-        packages/promat-action/README.md
+      readme: '**/README.md'
