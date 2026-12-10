@@ -7,7 +7,6 @@ import * as cache from '@actions/cache'
 import * as core from '@actions/core'
 import * as exec from '@actions/exec'
 import * as github from '@actions/github'
-import * as glob from '@actions/glob'
 import * as io from '@actions/io'
 import {
   availableVariantsMap,
@@ -33,6 +32,7 @@ import remarkStringify from 'remark-stringify'
 import { unified } from 'unified'
 import { type GitSnapshot, readGitSnapshot } from './git-snapshot'
 import { bumpCopyrightYears, DEFAULT_LICENSE_FILES } from './license-files'
+import { listFiles, resolvePaths } from './paths'
 import { renderScriptMarkdown } from './script-section'
 import {
   type RenderEnvironment,
@@ -711,21 +711,6 @@ const buildCacheKey = (
   return parts.join('-')
 }
 
-const resolvePaths = async (pattern: string): Promise<ReadonlyArray<string>> => {
-  const globber = await glob.create(pattern, {
-    followSymbolicLinks: false,
-  })
-  return globber.glob()
-}
-
-const collectArtifactFiles = async (root: string): Promise<ReadonlyArray<string>> => {
-  const globber = await glob.create(`${root.replace(/\\/g, '/')}/**/*`, {
-    followSymbolicLinks: false,
-  })
-  const matches = (await globber.glob()) as string[]
-  return matches.filter(entry => !entry.endsWith(path.sep))
-}
-
 const buildEnv = (env: NodeJS.ProcessEnv): Record<string, string> => {
   return Object.fromEntries(
     Object.entries(env).filter(([, value]) => typeof value === 'string') as Array<[string, string]>
@@ -880,7 +865,7 @@ export const run = async (): Promise<void> => {
   }
 
   const artifactClient = new artifact.DefaultArtifactClient()
-  const artifactFiles = [...(await collectArtifactFiles(artifactDir))]
+  const artifactFiles = [...(await listFiles(artifactDir))]
   if (artifactFiles.length > 0) {
     await artifactClient.uploadArtifact('promat-action-output', artifactFiles, artifactDir)
   }
