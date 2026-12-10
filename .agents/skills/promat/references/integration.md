@@ -5,7 +5,7 @@ Use this reference when adding Promat to another repository or reviewing Promat 
 ## Secure Defaults
 
 - Prefer the reusable workflow `neg4n/promat/.github/workflows/promat.yml`; it runs the action from the same commit it is pinned to.
-- Pin Promat by full release commit SHA, not by tag. Take the current pin from `RELEASES.md` in the Promat repository.
+- Pin Promat by full release commit SHA, not by tag. Take the current pin from the Setup block of the Promat repository README; Promat keeps that block on the latest release.
 - Require `v0.3.0` or later. `v0.2.x` releases have no root `action.yml` and ship an invalid action manifest.
 - Pin third-party workflow actions by full commit SHA.
 - Grant only required permissions: `contents: write` and `pull-requests: write`.
@@ -45,6 +45,7 @@ jobs:
 - Edit the spec when content should change.
 - Do not manually edit generated regions; Promat treats that as drift.
 - Read `spec.md` for the complete DSL syntax.
+- `script` sections run JavaScript in a sandbox with the repository's tags; they need `fetch-depth: 0`, which the reusable workflow already uses.
 
 ## Review Checklist
 

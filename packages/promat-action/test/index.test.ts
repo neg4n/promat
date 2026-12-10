@@ -4,10 +4,12 @@ import {
   buildSectionManifest,
   bumpCopyrightYears,
   evaluatePromatFile,
+  type GitSnapshot,
   generateMarkdown,
   hashContent,
   mergeManifestFiles,
   parsePromatSections,
+  parseTagRefs,
   renderBadgesMarkdown,
 } from '@promat/promat-action'
 import { describe, expect, it } from 'vitest'
@@ -363,13 +365,22 @@ describe('generateMarkdown', () => {
     )
   })
 
-  it('leaves the repository README unchanged when it is up to date', async () => {
-    const readme = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8')
+  it.each([
+    '../../../README.md',
+    '../README.md',
+  ])('leaves %s unchanged when it is up to date', async file => {
+    const readme = readFileSync(new URL(file, import.meta.url), 'utf8')
 
     // The license line ends at the year the README was last refreshed, not at today's year.
-    const year = Number(/Copyright © (?:\d{4}–)?(\d{4})/.exec(readme)?.[1])
+    const year = Number(/Copyright © (?:\d{4}–)?(\d{4})/.exec(readme)?.[1] ?? 2026)
+    // The release the README pins, not the live tags: CI clones shallow and tags move on.
+    const [, sha, name] = /promat\.yml@([0-9a-f]{40}) # (v\d+\.\d+\.\d+)/.exec(readme) ?? []
+    const snapshot: GitSnapshot = {
+      tags: parseTagRefs([name, 'f'.repeat(40), sha, '1796866314'].join('\0')),
+    }
 
-    expect(await generateMarkdown(readme, { year })).toBe(readme)
+    expect(snapshot.tags).toHaveLength(1)
+    expect(await generateMarkdown(readme, { year, readGit: async () => snapshot })).toBe(readme)
   })
 
   it('fails for reserved section types', async () => {

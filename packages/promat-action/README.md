@@ -1,22 +1,43 @@
 # promat-action
 
-Promat Action regenerates Promat-managed sections (badges, contributors, license) in Markdown files, extends copyright years in license files, and opens a pull request when anything changes.
+Promat Action regenerates Promat-managed sections (badges, contributors, license, script) in Markdown files, extends copyright years in license files, and opens a pull request when anything changes.
 
 ## Reusable Workflow
 
 Most repositories should call the reusable workflow. It checks out the caller, runs this action from the same pinned commit, and opens the update PR:
 
+<!-- promat:spec:script reusable-workflow
+export default ({ git, codeBlock }) => {
+  const release = git.latestRelease
+  if (!release) throw new Error('no vX.Y.Z tag is reachable from the base branch')
+  return codeBlock('yaml', `
+jobs:
+  promat:
+    permissions: { contents: write, pull-requests: write }
+    uses: neg4n/promat/.github/workflows/promat.yml@${release.sha} # ${release.name}
+    with:
+      readme: README.md
+      app-client-id: \${{ vars.PROMAT_APP_CLIENT_ID }}
+    secrets:
+      app-private-key: \${{ secrets.PROMAT_APP_PRIVATE_KEY }}
+`)
+}
+-->
+<!-- promat:begin:script reusable-workflow -->
+
 ```yaml
 jobs:
   promat:
     permissions: { contents: write, pull-requests: write }
-    uses: neg4n/promat/.github/workflows/promat.yml@<release-commit-sha>
+    uses: neg4n/promat/.github/workflows/promat.yml@18d36fdc4680da04374ead1cb998dc718f2f81a5 # v0.3.0
     with:
       readme: README.md
       app-client-id: ${{ vars.PROMAT_APP_CLIENT_ID }}
     secrets:
       app-private-key: ${{ secrets.PROMAT_APP_PRIVATE_KEY }}
 ```
+
+<!-- promat:end:script reusable-workflow -->
 
 It accepts every action input below except `token`, plus:
 
@@ -35,6 +56,32 @@ Without App credentials Promat uses `GITHUB_TOKEN`. That works, but GitHub does 
 
 To use the action in your own job:
 
+<!-- promat:spec:script direct-usage
+export default ({ git, codeBlock }) => {
+  const release = git.latestRelease
+  if (!release) throw new Error('no vX.Y.Z tag is reachable from the base branch')
+  return codeBlock('yaml', `
+- uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+  id: app-token
+  with:
+    client-id: \${{ vars.PROMAT_APP_CLIENT_ID }}
+    private-key: \${{ secrets.PROMAT_APP_PRIVATE_KEY }}
+
+- uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+  with:
+    fetch-depth: 0
+    persist-credentials: true
+    token: \${{ steps.app-token.outputs.token }}
+
+- uses: neg4n/promat@${release.sha} # ${release.name}
+  with:
+    token: \${{ steps.app-token.outputs.token }}
+    readme: README.md
+`)
+}
+-->
+<!-- promat:begin:script direct-usage -->
+
 ```yaml
 - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
   id: app-token
@@ -48,18 +95,20 @@ To use the action in your own job:
     persist-credentials: true
     token: ${{ steps.app-token.outputs.token }}
 
-- uses: neg4n/promat@<release-commit-sha>
+- uses: neg4n/promat@18d36fdc4680da04374ead1cb998dc718f2f81a5 # v0.3.0
   with:
     token: ${{ steps.app-token.outputs.token }}
     readme: README.md
 ```
 
-Pin the full release commit SHA from `RELEASES.md`. Version tags exist for immutable releases, not as the secure default pin. The App token steps are optional; with the default `GITHUB_TOKEN`, update PRs do not trigger CI. The action runs on Node 24.
+<!-- promat:end:script direct-usage -->
+
+Both blocks above pin the latest release commit, and Promat keeps them current. Version tags exist for immutable releases, not as the secure default pin. The App token steps are optional; with the default `GITHUB_TOKEN`, update PRs do not trigger CI. The action runs on Node 24. Script sections need full history (`fetch-depth: 0`).
 
 ## Inputs
 
 - `token`: GitHub token for API access and pull request creation. Defaults to `${{ github.token }}`.
-- `readme`: Path or glob for README files containing Promat sections. Defaults to `README.md`.
+- `readme`: Path or glob for README files containing Promat sections; newline-separated for several. Defaults to `README.md`.
 - `base`: Base branch to open pull requests against. Defaults to the repository default branch.
 - `commit-message`: Commit message used for Promat updates.
 - `pr-title`: Pull request title used for Promat updates.

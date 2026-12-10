@@ -22,6 +22,7 @@ Use this skill for Promat authoring and integration work.
 4. Use least-privilege workflow permissions.
 5. Avoid running write-token automation on untrusted pull request code.
 6. Preserve strict drift behavior: direct edits inside generated regions should fail.
+7. For `script` sections, keep the output a function of the context (no clocks or randomness) and remember a release-dependent block opens a PR on every release.
 
 ## Promat Repository Maintenance
 
@@ -29,7 +30,7 @@ Use this skill for Promat authoring and integration work.
 - After changing parser behavior or DSL docs, run parser tests and skill validation.
 - Keep `packages/promat-action/dist/index.cjs` tracked (`git add -f`); it is the only build output the action ships.
 - Keep root `README.md` concise; move agent procedure into this skill and maintainer detail into `CONTRIBUTING.md` or `RELEASES.md`.
-- The current public release pin lives in `RELEASES.md`; update it there after each release.
+- The current public release pin is the `uses:` line in the root README's Setup block. A `script` section renders it from the latest release tag, and `readme.yml` refreshes it after every release; never hard-code a release SHA elsewhere.
 - The root `action.yml` is the only action manifest; it points at `packages/promat-action/dist/index.cjs`.
 
 ## Validation
