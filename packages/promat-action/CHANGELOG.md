@@ -1,3 +1,30 @@
+## 0.3.0 (2026-12-10)
+
+### 🚀 Features
+
+- **action:** render badges as theme-aware pictures ([80ff1a3](https://github.com/neg4n/promat/commit/80ff1a3))
+- **action:** generate contributors and license sections and extend license-file years ([96de795](https://github.com/neg4n/promat/commit/96de795))
+- ⚠️  **action:** publish root action.yml and a reusable Promat workflow ([dce55c6](https://github.com/neg4n/promat/commit/dce55c6))
+
+### 🩹 Fixes
+
+- **action:** no false drift after spec edits or overlapping runs; PRs never revert concurrent pushes ([1bf2e3f](https://github.com/neg4n/promat/commit/1bf2e3f))
+- **action:** generate from in-comment specs and only rewrite managed regions ([aee256e](https://github.com/neg4n/promat/commit/aee256e))
+- ⚠️  **deps:** upgrade vulnerable dependencies ([9040232](https://github.com/neg4n/promat/commit/9040232))
+
+### ⚠️  Breaking Changes
+
+- **action:** publish root action.yml and a reusable Promat workflow  ([dce55c6](https://github.com/neg4n/promat/commit/dce55c6))
+  the action now lives at the repository root and runs on
+  node24. Use `neg4n/promat@<sha>` or
+  `neg4n/promat/.github/workflows/promat.yml@<sha>`; v0.2.x is not usable.
+- **deps:** upgrade vulnerable dependencies  ([9040232](https://github.com/neg4n/promat/commit/9040232))
+  Node 22.12 or newer is required to build and test.
+
+### ❤️ Thank You
+
+- Igor Klepacki @neg4n
+
 ## 0.2.2 (2026-06-22)
 
 This was a version bump only for promat-action to align it with other projects, there were no code changes.
