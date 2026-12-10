@@ -64,8 +64,7 @@
   "pnpm": {
     "overrides": {
       "@actions/glob>minimatch": "^11.0.9",
-      "archiver-utils>glob": "^14.0.7",
-      "remark-rehype-github-markdown-theme-aware-assets>zod": "^4.6.6"
+      "archiver-utils>glob": "^14.0.7"
     }
   }
 }

@@ -7,7 +7,6 @@ settings:
 overrides:
   '@actions/glob>minimatch': ^11.0.9
   archiver-utils>glob: ^14.0.7
-  remark-rehype-github-markdown-theme-aware-assets>zod: ^4.6.6
 
 importers:
 
@@ -147,8 +146,8 @@ importers:
         specifier: ^3.0.2
         version: 3.0.2
       '@igorklepacki/github-badges':
-        specifier: ^1.1.1
-        version: 1.1.1
+        specifier: ^1.2.0
+        version: 1.2.0
       '@promat/core':
         specifier: workspace:*
         version: link:../core
@@ -162,8 +161,8 @@ importers:
         specifier: ^11.0.0
         version: 11.0.0
       remark-rehype-github-markdown-theme-aware-assets:
-        specifier: ^1.0.0
-        version: 1.0.0
+        specifier: ^1.1.0
+        version: 1.1.0
       remark-stringify:
         specifier: ^11.0.0
         version: 11.0.0
@@ -922,8 +921,8 @@ packages:
   '@emnapi/wasi-threads@1.2.2':
     resolution: {integrity: sha512-c95qOXkHdydNKhscBTebqEC1CVAZpyqOfVfBzQ1qgzyl3gfeldUjIggDbIZgDKsHLgnsM+igH7TJ/eAasaVuMA==}
 
-  '@igorklepacki/github-badges@1.1.1':
-    resolution: {integrity: sha512-WSpiNPuYSWUqbmAmdwNAcXAcf65FBDi8fDw6deDu+voOxISMgW8QbFgTNB1Mu80b2BW3ZySLnv2dIitFM9mE0g==}
+  '@igorklepacki/github-badges@1.2.0':
+    resolution: {integrity: sha512-BftKD5RubfBjboCwWRTnAgYE2eGAbxMuPwyIVdaVbDPzpOY0ewg00IHn3n5bDmMJBKlneuPAFipiuHXuONRWjA==}
 
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
@@ -3136,8 +3135,8 @@ packages:
   remark-parse@11.0.0:
     resolution: {integrity: sha512-FCxlKLNGknS5ba/1lmpYijMUzX2esxW5xQqjWxw2eHFfS2MSdaHVINFmhjo+qN1WhZhNimq0dZATN9pH0IDrpA==}
 
-  remark-rehype-github-markdown-theme-aware-assets@1.0.0:
-    resolution: {integrity: sha512-PTr+8rRmdF36RDX7VHsIPzR9HomRQ9uEjSpvYCMIShxjGdu0/b9FjRENw1vKoptcKOVEH39vPvzDA0Xc6wYt8w==}
+  remark-rehype-github-markdown-theme-aware-assets@1.1.0:
+    resolution: {integrity: sha512-93rqCceUHjT3wgclUqvuNNlFsusNHtTwqS3NQ5HmG6Wr+Yblzx8Q0napx5W4YegNR03PQ+4TSY8oe6nC4ZnOfA==}
 
   remark-stringify@11.0.0:
     resolution: {integrity: sha512-1OSmLd3awB/t8qdoEOMazZkNsfVTeY4fTsgzcQFdXNq8ToTN4ZGwrMnlda4K6smTFKD+GRV6O48i6Z4iKgPPpw==}
@@ -3676,9 +3675,6 @@ packages:
   zip-stream@6.0.1:
     resolution: {integrity: sha512-zK7YHHz4ZXpW89AHXUPbQVGKI7uvkd3hzusTdotCg1UxyaVtg0zFJSTfW/Dq5f7OBBVnq6cZIaC8Ti4hb6dtCA==}
     engines: {node: '>= 14'}
-
-  zod@4.6.7:
-    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
   zwitch@2.0.4:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
@@ -4732,9 +4728,7 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@igorklepacki/github-badges@1.1.1':
-    dependencies:
-      zod: 4.6.7
+  '@igorklepacki/github-badges@1.2.0': {}
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
@@ -7104,14 +7098,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  remark-rehype-github-markdown-theme-aware-assets@1.0.0:
+  remark-rehype-github-markdown-theme-aware-assets@1.1.0:
     dependencies:
       hastscript: 9.0.3
       property-information: 6.5.0
       unist-util-is: 6.0.1
       unist-util-visit: 5.2.0
       unist-util-visit-parents: 6.1.0
-      zod: 4.6.7
 
   remark-stringify@11.0.0:
     dependencies:
@@ -7739,7 +7732,5 @@ snapshots:
       archiver-utils: 5.0.2
       compress-commons: 6.0.2
       readable-stream: 4.8.0
-
-  zod@4.6.7: {}
 
   zwitch@2.0.4: {}
