@@ -197205,6 +197205,13 @@ const bumpCopyrightYears = (text, year) => {
     })
         .join(lineEnding);
 };
+const hasCopyrightHolder = (text, holder) => text
+    .split(/\r?\n/)
+    .some(line => COPYRIGHT_LINE.test(line) && !FOREIGN_NOTICE.test(line) && line.includes(holder));
+const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+const localLinkPath = (href) => URL_SCHEME.test(href) || href.startsWith('//') || href.startsWith('#')
+    ? undefined
+    : href.replace(/[?#].*$/, '');
 
 const resolvePaths = async (patterns, cwd = process.cwd()) => {
     const lines = patterns
@@ -197222,6 +197229,21 @@ const resolvePaths = async (patterns, cwd = process.cwd()) => {
     return files.sort();
 };
 const listFiles = async (root) => resolvePaths('**/*', root);
+const readRepositoryFile = async (root, readmePath, linkPath) => {
+    const target = linkPath.startsWith('/')
+        ? path$4.join(root, linkPath)
+        : path$4.resolve(path$4.dirname(readmePath), linkPath);
+    const relative = path$4.relative(root, target);
+    if (relative === '..' || relative.startsWith(`..${path$4.sep}`) || path$4.isAbsolute(relative)) {
+        return undefined;
+    }
+    try {
+        return await fs$3.readFile(target, 'utf8');
+    }
+    catch {
+        return undefined;
+    }
+};
 
 var dist;
 var hasRequiredDist;
@@ -199663,8 +199685,7 @@ const renderContributorsMarkdown = (spec, environment) => {
 };
 const YEAR_PATTERN = /^\d{4}$/;
 const formatYearRange = (since, year) => since === undefined || since >= year ? String(year) : `${since}–${year}`;
-const renderLicenseMarkdown = (spec, environment) => {
-    const params = configParams(spec);
+const parseLicenseNotice = (params) => {
     const license = params['license'];
     const holder = params['holder'];
     const since = params['since'];
@@ -199677,10 +199698,32 @@ const renderLicenseMarkdown = (spec, environment) => {
     if (since !== undefined && !YEAR_PATTERN.test(since)) {
         throw new SectionRenderError(`has an invalid \`since\` "${since}". Use a four-digit year.`);
     }
-    const href = params['href'] ?? 'LICENSE';
-    const years = formatYearRange(since === undefined ? undefined : Number(since), environment.year);
-    const period = holder.endsWith('.') ? '' : '.';
-    return `Released under the [${license}](${href}) license. Copyright © ${years} ${holder}${period}`;
+    return {
+        license,
+        holder,
+        since: since === undefined ? undefined : Number(since),
+        href: params['href'] ?? 'LICENSE',
+    };
+};
+const formatLicenseNotice = (notice, year) => {
+    const years = formatYearRange(notice.since, year);
+    const period = notice.holder.endsWith('.') ? '' : '.';
+    return `Released under the [${notice.license}](${notice.href}) license. Copyright © ${years} ${notice.holder}${period}`;
+};
+const renderLicenseMarkdown = (spec, environment) => formatLicenseNotice(parseLicenseNotice(configParams(spec)), environment.year);
+const renderLicenseSection = async (spec, environment) => {
+    const notice = parseLicenseNotice(configParams(spec));
+    const linkPath = localLinkPath(notice.href);
+    if (environment.readLinkedFile !== undefined && linkPath !== undefined) {
+        const text = await environment.readLinkedFile(linkPath);
+        if (text === undefined) {
+            throw new SectionRenderError(`links to "${notice.href}", which is not a file in the repository.`);
+        }
+        if (!hasCopyrightHolder(text, notice.holder)) {
+            throw new SectionRenderError(`has holder "${notice.holder}", but no Copyright line in ${notice.href} contains it. Use the same holder in both.`);
+        }
+    }
+    return formatLicenseNotice(notice, environment.year);
 };
 const MANAGER_COMMANDS = {
     npm: 'npm install',
@@ -200161,7 +200204,7 @@ const renderSectionBody = async (spec, environment, reportMessage) => {
                     case 'install':
                         return renderInstallMarkdown(spec);
                     case 'license':
-                        return renderLicenseMarkdown(spec, environment);
+                        return await renderLicenseSection(spec, environment);
                     case 'script':
                         return await renderScriptMarkdown(spec, environment);
                     default: {
@@ -200200,6 +200243,7 @@ const generateMarkdown = async (input, options = {}) => {
         year: options.year ?? new Date().getUTCFullYear(),
         ...(options.repository ? { repository: options.repository } : {}),
         ...(options.readGit ? { readGit: options.readGit } : {}),
+        ...(options.readLinkedFile ? { readLinkedFile: options.readLinkedFile } : {}),
     };
     const file = await unified()
         .use(remarkParse)
@@ -200324,6 +200368,7 @@ const run = async () => {
             repository: repoSlug,
             year,
             readGit,
+            readLinkedFile: linkPath => readRepositoryFile(workspaceRoot, filePath, linkPath),
         });
         const evaluation = evaluatePromatFile({
             original,
@@ -200438,8 +200483,10 @@ exports.evaluatePromatFile = evaluatePromatFile;
 exports.evaluateScript = evaluateScript;
 exports.formatYearRange = formatYearRange;
 exports.generateMarkdown = generateMarkdown;
+exports.hasCopyrightHolder = hasCopyrightHolder;
 exports.hashContent = hashContent;
 exports.isCommitSha = isCommitSha;
+exports.localLinkPath = localLinkPath;
 exports.mergeManifestFiles = mergeManifestFiles;
 exports.parsePromatSections = parsePromatSections;
 exports.parseTagRefs = parseTagRefs;

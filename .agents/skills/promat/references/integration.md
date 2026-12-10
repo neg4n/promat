@@ -54,4 +54,11 @@ jobs:
 - README has matching `promat:spec`, `promat:begin`, and `promat:end` markers.
 - Section IDs are stable and descriptive.
 - Generated section output is not hand-edited.
-- License files keep a `Copyright <year> <holder>` line; Promat extends the year without any markers there.
+
+### License notices
+
+- The README `holder` and the LICENSE `Copyright` line hold the same string. Promat fails the run otherwise.
+- Set `since` to the first year already in LICENSE.
+- README ranges use an en dash (`2024–2026`), LICENSE ranges a hyphen (`2024-2026`). Promat writes both, and LICENSE needs no Promat markers.
+- Use a single year when the work started this year.
+- In neg4n's own repositories the holder is `Igor Klepacki, trading as Enfour Digital`, and LICENSE is Promat's MIT text with only the Copyright line changed.

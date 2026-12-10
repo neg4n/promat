@@ -6,7 +6,9 @@ import {
   evaluatePromatFile,
   type GitSnapshot,
   generateMarkdown,
+  hasCopyrightHolder,
   hashContent,
+  localLinkPath,
   mergeManifestFiles,
   parsePromatSections,
   parseTagRefs,
@@ -381,7 +383,12 @@ describe('generateMarkdown', () => {
     }
 
     expect(snapshot.tags).toHaveLength(1)
-    expect(await generateMarkdown(readme, { year, readGit: async () => snapshot })).toBe(readme)
+    const readLinkedFile = async (href: string) =>
+      readFileSync(new URL(href, new URL(file, import.meta.url)), 'utf8')
+
+    expect(
+      await generateMarkdown(readme, { year, readGit: async () => snapshot, readLinkedFile })
+    ).toBe(readme)
   })
 
   it('renders the SPEC.md install example as the sample printed above it', async () => {
@@ -494,6 +501,79 @@ describe('license sections', () => {
 
     expect(evaluation.driftMessage).toBeUndefined()
     expect(evaluation.hasChanges).toBe(true)
+  })
+
+  describe('holder check', () => {
+    const mit = (copyright: string) =>
+      ['MIT License', '', copyright, '', 'Permission is hereby granted...'].join('\n')
+    const readLinkedFile = (files: Readonly<Record<string, string>>) => async (href: string) =>
+      files[href]
+
+    it('passes when a Copyright line in the linked file names the holder', async () => {
+      const output = await generateMarkdown(section('license', spec), {
+        year: 2026,
+        readLinkedFile: readLinkedFile({ LICENSE: mit('Copyright (c) 2025-2026 Jane Doe') }),
+      })
+
+      expect(regionOf(output)).toContain('Copyright © 2025–2026 Jane Doe.')
+    })
+
+    it('fails when the linked file is not in the repository', async () => {
+      await expect(
+        generateMarkdown(section('license', spec), {
+          year: 2026,
+          readLinkedFile: readLinkedFile({}),
+        })
+      ).rejects.toThrow(
+        'Promat action error: license section "main" links to "LICENSE", which is not a file in the repository.'
+      )
+    })
+
+    it('fails when no Copyright line names the holder', async () => {
+      await expect(
+        generateMarkdown(section('license', spec), {
+          year: 2026,
+          readLinkedFile: readLinkedFile({
+            LICENSE: mit('Copyright (c) 2025 Jane Doe a.k.a "jd"'),
+          }),
+        })
+      ).resolves.toContain('Jane Doe.')
+      await expect(
+        generateMarkdown(section('license', spec), {
+          year: 2026,
+          readLinkedFile: readLinkedFile({ LICENSE: mit('Copyright (c) 2025 J. Doe') }),
+        })
+      ).rejects.toThrow(
+        'Promat action error: license section "main" has holder "Jane Doe", but no Copyright line in LICENSE contains it. Use the same holder in both.'
+      )
+    })
+
+    it('reads the local path of the link without its query or fragment', async () => {
+      const output = await generateMarkdown(
+        section('license', `${spec}|href="./docs/LICENSE.md?plain=1#L3"`),
+        {
+          year: 2026,
+          readLinkedFile: readLinkedFile({ './docs/LICENSE.md': mit('Copyright 2025 Jane Doe') }),
+        }
+      )
+
+      expect(regionOf(output)).toContain('(./docs/LICENSE.md?plain=1#L3)')
+    })
+
+    it('skips links that are not local files', async () => {
+      const output = await generateMarkdown(
+        section('license', `${spec}|href=https://opensource.org/license/mit`),
+        { year: 2026, readLinkedFile: readLinkedFile({}) }
+      )
+
+      expect(regionOf(output)).toContain('Copyright © 2025–2026 Jane Doe.')
+    })
+
+    it('skips the check without a reader', async () => {
+      const output = await generateMarkdown(section('license', spec), { year: 2026 })
+
+      expect(regionOf(output)).toContain('Copyright © 2025–2026 Jane Doe.')
+    })
   })
 
   it('fails without a license or holder', async () => {
@@ -683,6 +763,58 @@ describe('install sections', () => {
     ).rejects.toThrow(
       'Promat action error: install section "main" has an unknown key "dev". Supported keys: packages, managers.'
     )
+  })
+})
+
+describe('hasCopyrightHolder', () => {
+  const holder = 'Igor Klepacki, trading as Enfour Digital'
+
+  it('finds the holder on a Copyright line', () => {
+    expect(hasCopyrightHolder(`MIT License\n\nCopyright (c) 2024-2026 ${holder}\n`, holder)).toBe(
+      true
+    )
+  })
+
+  it('compares case-sensitively', () => {
+    expect(hasCopyrightHolder(`Copyright (c) 2024 ${holder.toUpperCase()}`, holder)).toBe(false)
+  })
+
+  it('ignores the holder on lines that are not Copyright lines', () => {
+    expect(
+      hasCopyrightHolder(
+        `Copyright (c) 2024 Igor Klepacki a.k.a "neg4n"\nMaintained by ${holder}`,
+        holder
+      )
+    ).toBe(false)
+  })
+
+  it('ignores the Free Software Foundation notice of GPL texts', () => {
+    expect(
+      hasCopyrightHolder(
+        'Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>',
+        'Free Software Foundation'
+      )
+    ).toBe(false)
+  })
+
+  it('reads CRLF text', () => {
+    expect(hasCopyrightHolder(`MIT License\r\n\r\nCopyright (c) 2024 ${holder}\r\n`, holder)).toBe(
+      true
+    )
+  })
+})
+
+describe('localLinkPath', () => {
+  it.each([
+    ['LICENSE', 'LICENSE'],
+    ['./LICENSE.md#L3', './LICENSE.md'],
+    ['../LICENSE', '../LICENSE'],
+    ['LICENSE?plain=1', 'LICENSE'],
+    ['https://x/y', undefined],
+    ['#license', undefined],
+    ['//cdn/x', undefined],
+  ])('maps %s to %s', (href, expected) => {
+    expect(localLinkPath(href)).toBe(expected)
   })
 })
 

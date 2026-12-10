@@ -85,7 +85,7 @@ config|max=24|columns=8
 config|packages="@acme/widget react"|managers="pnpm npm yarn bun"
 ```
 
-**License.** A one-line notice whose year range ends at the current year.
+**License.** A one-line notice whose year range ends at the current year. The run fails if no `Copyright` line in the linked LICENSE names the same holder.
 
 ```text
 config|license=MIT|holder="Jane Doe"|since=2025
