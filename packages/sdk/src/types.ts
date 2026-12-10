@@ -1,0 +1,113 @@
+import type { DslSectionType, PromatSectionType, ScriptSectionType } from '@promat/parser'
+
+/** `owner/name`. */
+export type RepoName = `${string}/${string}`
+
+/** Badge types promat-action renders (SPEC.md 4.1). A test keeps this equal to the action's list. */
+export const BADGE_TYPES = ['static', 'github-license', 'npm-downloads', 'tech-stack'] as const
+export type BadgeType = (typeof BADGE_TYPES)[number]
+
+/** Badge styles promat-action renders (SPEC.md 4.1). A test keeps this equal to the action's list. */
+export const BADGE_STYLES = ['flat', 'flat-square', 'plastic', 'for-the-badge', 'social'] as const
+export type BadgeStyle = (typeof BADGE_STYLES)[number]
+
+/** Package managers an `install` section can show, in the order used when it lists none (SPEC.md 4.5). */
+export const INSTALL_MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'] as const
+export type InstallManager = (typeof INSTALL_MANAGERS)[number]
+
+/** A badge as counted. `other`: a type or style this version does not know, so spec text never becomes a stats key. */
+export type BadgeUsage = Readonly<{ type: BadgeType | 'other'; style: BadgeStyle | 'other' }>
+
+/**
+ * - `active`: a workflow references Promat and a README file has sections.
+ * - `workflow-only`: a workflow references Promat, no README file has sections (license years only, or not merged yet).
+ * - `markers-only`: README sections, but no workflow in the repository names Promat.
+ * - `none`: neither.
+ */
+export const ADOPTIONS = ['active', 'workflow-only', 'markers-only', 'none'] as const
+export type Adoption = (typeof ADOPTIONS)[number]
+
+export type PromatReference = Readonly<{
+  /** Path of the workflow file, e.g. `.github/workflows/readme.yml`. */
+  workflow: string
+  via: 'reusable-workflow' | 'action'
+  /** What follows `@`, as written. `null` for `./.github/workflows/promat.yml` inside neg4n/promat itself. */
+  ref: string | null
+  /** The Promat tag `ref` names or points at, e.g. `v0.3.2`. `null` for a branch, an untagged commit or a local reference. */
+  version: string | null
+}>
+
+type SectionCommon = Readonly<{
+  id: string
+  dynamic: boolean
+  /** Number of errors `@promat/parser` reports for the spec. */
+  specErrors: number
+}>
+
+/** A DSL section keeps its entries as written, so later statistics need no refetch. */
+export type DslSectionUsage = SectionCommon &
+  Readonly<{
+    type: DslSectionType
+    entries: ReadonlyArray<Readonly<{ kind: string; params: Readonly<Record<string, string>> }>>
+  }>
+
+/** A script section keeps only the size of its source. */
+export type ScriptSectionUsage = SectionCommon &
+  Readonly<{ type: ScriptSectionType; bytes: number }>
+
+export type SectionUsage = DslSectionUsage | ScriptSectionUsage
+
+export type ReadmeUsage = Readonly<{ path: string; sections: ReadonlyArray<SectionUsage> }>
+
+export type ReportWarning = Readonly<{
+  kind:
+    | 'file-truncated'
+    | 'file-unavailable'
+    | 'files-capped'
+    | 'tree-truncated'
+    | 'tree-unavailable'
+    | 'versions-unavailable'
+  detail: string
+}>
+
+export type RepoReport = Readonly<{
+  /** GraphQL node id. Stable across renames and transfers: the storage key. */
+  id: string
+  /** Current `owner/name`, which differs from the requested name after a rename. */
+  name: RepoName
+  stars: number
+  isArchived: boolean
+  /** Default-branch commit everything below was read at. `null` for an empty repository. */
+  head: string | null
+  adoption: Adoption
+  references: ReadonlyArray<PromatReference>
+  /** README files with at least one section, root `README.md` first. */
+  files: ReadonlyArray<ReadmeUsage>
+  warnings: ReadonlyArray<ReportWarning>
+}>
+
+/** `uses`: occurrences. `repos`: distinct repositories with at least one. */
+export type Count = Readonly<{ uses: number; repos: number }>
+export type Tally<K extends string = string> = Readonly<Record<K, Count>>
+
+export type PromatStats = Readonly<{
+  repos: Readonly<{
+    inspected: number
+    /** Reports whose adoption is not `none`. */
+    adopters: number
+  }>
+  adoption: Tally<Adoption>
+  /** README files with at least one section. */
+  files: number
+  /** Keyed by Promat tag; `local` is Promat's own repository, `untagged` a branch or an untagged commit. */
+  versions: Tally
+  via: Tally<PromatReference['via']>
+  /** Every section type the parser knows, zero included. */
+  sections: Tally<PromatSectionType>
+  badges: Tally<BadgeType | 'other'>
+  badgeStyles: Tally<BadgeStyle | 'other'>
+  /** Keyed by the `license` value of `license` sections, as written. */
+  licenses: Tally
+  /** The managers `install` sections show, `npm pnpm yarn bun` when a section lists none. */
+  installManagers: Tally<InstallManager | 'other'>
+}>
