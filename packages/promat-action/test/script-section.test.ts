@@ -58,10 +58,24 @@ describe('script sections', () => {
       '$1\n$2'
     )
 
-    const output = await generateMarkdown(emptied, { readGit })
+    // The release the README pins, not a fixed one: the README is refreshed after every release.
+    const [, sha = '', name = ''] =
+      /promat\.yml@([0-9a-f]{40}) # (v\d+\.\d+\.\d+)/.exec(readme) ?? []
+    const pinned: GitSnapshot = {
+      tags: parseTagRefs(
+        [
+          ['v0.0.1', 'a'.repeat(40), 'b'.repeat(40), '1700000000'],
+          [name, 'c'.repeat(40), sha, '1796866314'],
+        ]
+          .map(fields => fields.join('\0'))
+          .join('\n')
+      ),
+    }
+
+    const output = await generateMarkdown(emptied, { readGit: async () => pinned })
 
     expect(output).toContain(
-      `    uses: neg4n/promat/.github/workflows/promat.yml@${RELEASE_SHA} # v0.3.0\n\`\`\`\n`
+      `    uses: neg4n/promat/.github/workflows/promat.yml@${sha} # ${name}\n\`\`\`\n`
     )
     expect(output).toBe(example)
   })
