@@ -15,6 +15,3 @@ jobs:
     uses: ./.github/workflows/promat.yml
     with:
       readme: README.md
-      app-client-id: ${{ vars.PROMAT_APP_CLIENT_ID }}
-    secrets:
-      app-private-key: ${{ secrets.PROMAT_APP_PRIVATE_KEY }}
