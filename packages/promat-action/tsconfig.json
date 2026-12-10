@@ -2,8 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "./dist",
-    "types": ["node", "vitest/globals"],
-    "skipLibCheck": true
+    "types": ["node", "vitest/globals"]
   },
   "include": ["src/**/*", "test/**/*", "verify/**/*"],
   "exclude": ["dist", "node_modules"]
