@@ -1,3 +1,18 @@
+## 0.3.2 (2026-12-10)
+
+### 🚀 Features
+
+- **action:** fail when the license holder is missing from LICENSE ([71db8b8](https://github.com/neg4n/promat/commit/71db8b8))
+- **action:** install sections ([c548179](https://github.com/neg4n/promat/commit/c548179))
+
+### 🩹 Fixes
+
+- **action:** fail when a region's end marker is swallowed by HTML ([d9e7c23](https://github.com/neg4n/promat/commit/d9e7c23))
+
+### ❤️ Thank You
+
+- Igor Klepacki @neg4n
+
 ## 0.3.1 (2026-12-10)
 
 ### 🚀 Features
