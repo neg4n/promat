@@ -3,7 +3,13 @@
 import { readFileSync } from 'node:fs'
 import { availableVariantsMap, type StaticBadgeOptions } from '@igorklepacki/github-badges'
 import { parsePromatSections, renderInstallSection } from '@promat/promat-action'
-import { type BADGE_STYLES, BADGE_TYPES, INSTALL_MANAGERS, parseReadmeUsage } from '@promat/sdk'
+import {
+  type BADGE_STYLES,
+  BADGE_TYPES,
+  type BadgeUsage,
+  INSTALL_MANAGERS,
+  parseReadmeUsage,
+} from '@promat/sdk'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
 const fixture = (name: string): string =>
@@ -63,6 +69,17 @@ describe('section scan parity with promat-action', () => {
 describe('vocabularies', () => {
   it('knows the badge types the action can render', () => {
     expect([...BADGE_TYPES].sort()).toEqual(Object.keys(availableVariantsMap).sort())
+  })
+
+  it('counts no style for exactly the badge types whose options have none', () => {
+    type Variants = typeof availableVariantsMap
+    type Unstyled = {
+      [Variant in keyof Variants]: 'style' extends keyof Parameters<Variants[Variant]>[0]
+        ? never
+        : Variant
+    }[keyof Variants]
+
+    expectTypeOf<Extract<BadgeUsage, { style: null }>['type']>().toEqualTypeOf<Unstyled>()
   })
 
   it('knows the badge styles the action can render', () => {

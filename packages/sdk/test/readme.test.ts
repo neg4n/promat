@@ -171,6 +171,21 @@ describe('badgesOf', () => {
     ])
   })
 
+  it('gives a maintenance-complete card no style, whatever the config or its own line says', () => {
+    const markdown = badgesSection([
+      'config|style=for-the-badge',
+      'maintenance-complete|href=#m',
+      'badge|type=maintenance-complete|href=#m|style=plastic',
+      'static|label=a',
+    ])
+
+    expect(badgesOf(section(markdown))).toEqual([
+      { type: 'maintenance-complete', style: null },
+      { type: 'maintenance-complete', style: null },
+      { type: 'static', style: 'for-the-badge' },
+    ])
+  })
+
   it('puts a type or style it does not know under other', () => {
     const markdown = badgesSection([
       'coverage|value=90',

@@ -95,7 +95,10 @@ export const aggregateStats = (reports: ReadonlyArray<RepoReport>): PromatStats 
     ),
     badgeStyles: tally(
       adopters,
-      report => sectionsOf(report).flatMap(section => badgesOf(section).map(badge => badge.style)),
+      report =>
+        sectionsOf(report).flatMap(section =>
+          badgesOf(section).flatMap(badge => (badge.style === null ? [] : [badge.style]))
+        ),
       [...BADGE_STYLES, 'other']
     ),
     licenses: tally(adopters, report => sectionsOf(report).flatMap(licenseOf)),

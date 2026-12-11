@@ -13,6 +13,12 @@ export const BADGE_TYPES = [
 ] as const
 export type BadgeType = (typeof BADGE_TYPES)[number]
 
+/** Badge types that take no `style`: cards drawn by their own generator. Not exported from the package. */
+export const UNSTYLED_BADGE_TYPES = [
+  'maintenance-complete',
+] as const satisfies ReadonlyArray<BadgeType>
+export type UnstyledBadgeType = (typeof UNSTYLED_BADGE_TYPES)[number]
+
 /** Badge styles promat-action renders (SPEC.md 4.1). A test keeps this equal to the action's list. */
 export const BADGE_STYLES = ['flat', 'flat-square', 'plastic', 'for-the-badge', 'social'] as const
 export type BadgeStyle = (typeof BADGE_STYLES)[number]
@@ -21,8 +27,13 @@ export type BadgeStyle = (typeof BADGE_STYLES)[number]
 export const INSTALL_MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'] as const
 export type InstallManager = (typeof INSTALL_MANAGERS)[number]
 
-/** A badge as counted. `other`: a type or style this version does not know, so spec text never becomes a stats key. */
-export type BadgeUsage = Readonly<{ type: BadgeType | 'other'; style: BadgeStyle | 'other' }>
+/**
+ * A badge as counted. `other`: a type or style this version does not know, so spec text never becomes a stats key.
+ * A card has no style, so its `style` is `null`.
+ */
+export type BadgeUsage =
+  | Readonly<{ type: Exclude<BadgeType, UnstyledBadgeType> | 'other'; style: BadgeStyle | 'other' }>
+  | Readonly<{ type: UnstyledBadgeType; style: null }>
 
 /**
  * - `active`: a workflow references Promat and a README file has sections.

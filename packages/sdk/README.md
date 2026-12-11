@@ -27,7 +27,7 @@ const stats = aggregateStats(reports)
 
 - `discoverRepos` sources: `{ kind: 'owner', login }` lists the public, non-fork, non-archived repositories of a user or organization. `{ kind: 'code-search', signal: 'workflow' | 'markers' }` asks REST code search for workflow files that name `neg4n/promat`, or for Markdown files with a `promat:spec` comment.
 - `inspectRepos` classifies each repository as `active` (a workflow references Promat and a README has sections), `workflow-only`, `markers-only` or `none`. A report keeps every section's spec entries as written, so a new statistic needs no refetch. Key stored reports by `report.id`, which survives renames.
-- `aggregateStats` returns `{ uses, repos }` rows: `uses` counts occurrences, `repos` counts repositories. Badge types and styles outside the set Promat renders count as `other`, so text from someone's spec never becomes a key.
+- `aggregateStats` returns `{ uses, repos }` rows: `uses` counts occurrences, `repos` counts repositories. Badge types and styles outside the set Promat renders count as `other`, so text from someone's spec never becomes a key. A `maintenance-complete` card has no style and is not counted in `badgeStyles`.
 
 Problems are values, not exceptions. A repository that cannot be read is a `failures` entry with a `reason`; a README that is too large or a tree GitHub truncated is a `warnings` entry on the report. Only an empty or rejected token throws. The SDK never sleeps: a spent budget ends the run with `rateLimit.resetAt`, or `retryAt` on a discovery source.
 
