@@ -9,7 +9,7 @@ import * as exec from '@actions/exec'
 import * as github from '@actions/github'
 import * as io from '@actions/io'
 import {
-  availableVariantsMap,
+  type availableVariantsMap,
   type BadgeAsset,
   BadgeGenerationError,
   buildGithubLicenseBadge,
@@ -112,14 +112,17 @@ const DEFAULT_README = 'README.md'
 const DEFAULT_COMMIT_MESSAGE = 'chore: refresh promat-managed content [skip ci]'
 
 type SpecEntry = PromatDslSectionSpec['entries'][number]
+type Params = SpecEntry['params']
 type BadgeVariant = Extract<keyof typeof availableVariantsMap, string>
-type BadgeVariantOptions = Parameters<(typeof availableVariantsMap)[BadgeVariant]>[0]
-type BadgeContext = NonNullable<
-  BadgeVariantOptions extends { context?: infer Context } ? Context : never
->
-type CommonBadgeOptions = Partial<BadgeVariantOptions>
+type OptionsOf<Variant extends BadgeVariant> = Parameters<(typeof availableVariantsMap)[Variant]>[0]
+type BadgeContext = NonNullable<OptionsOf<BadgeVariant>['context']>
 
-const BADGE_VARIANTS = new Set(Object.keys(availableVariantsMap) as BadgeVariant[])
+/** The variants Shields draws: the ones whose options take `style`. Derived, so a card is never one. */
+type ShieldsVariant = {
+  [Variant in BadgeVariant]: 'style' extends keyof OptionsOf<Variant> ? Variant : never
+}[BadgeVariant]
+type ShieldsOptions = Partial<OptionsOf<ShieldsVariant>>
+
 const noop = (): void => undefined
 
 const promatError = (message: string): Error => new Error(`Promat action error: ${message}`)
@@ -137,13 +140,13 @@ const hashContent = (value: string): string => {
 }
 
 const isBadgeVariant = (value?: string): value is BadgeVariant => {
-  return value !== undefined && BADGE_VARIANTS.has(value as BadgeVariant)
+  return value !== undefined && Object.hasOwn(BADGE_RENDERERS, value)
 }
 
-const transformBadgeParams = (params: Readonly<Record<string, string>>): CommonBadgeOptions => {
+const transformBadgeParams = (params: Params): ShieldsOptions => {
   const extraQuery: Record<string, string> = {}
-  const result: CommonBadgeOptions = {}
-  const standardKeys = new Set<keyof CommonBadgeOptions>([
+  const result: ShieldsOptions = {}
+  const standardKeys = new Set<keyof ShieldsOptions>([
     'alt',
     'href',
     'label',
@@ -165,7 +168,7 @@ const transformBadgeParams = (params: Readonly<Record<string, string>>): CommonB
       continue
     }
 
-    if (standardKeys.has(key as keyof CommonBadgeOptions)) {
+    if (standardKeys.has(key as keyof ShieldsOptions)) {
       ;(result as Record<string, unknown>)[key] = value
     }
   }
@@ -177,7 +180,7 @@ const transformBadgeParams = (params: Readonly<Record<string, string>>): CommonB
   return result
 }
 
-const mergeBadgeOptions = (base: CommonBadgeOptions, override: CommonBadgeOptions) => {
+const mergeBadgeOptions = (base: ShieldsOptions, override: ShieldsOptions) => {
   return {
     ...base,
     ...override,
@@ -222,68 +225,69 @@ const omitNil = <T extends object>(value: T): T => {
   ) as T
 }
 
-const buildBadgeAsset = (
-  variant: BadgeVariant,
-  entry: SpecEntry,
-  commonOptions: CommonBadgeOptions,
-  sectionId: string,
-  reportMessage: (message: string) => void
-) => {
-  const params = entry.params
-  const context = {
-    rowId: params['id'] ?? entry.line,
-    details: {
-      sectionId,
-      entryKind: entry.kind,
-    },
-  } satisfies BadgeContext
+type BaseTheme = 'dark' | 'light'
 
-  const cleanOptions = omitNil(commonOptions)
+type ThemedBadge = Readonly<{ badge: BadgeAsset; baseTheme: BaseTheme }>
 
-  const builders: Record<BadgeVariant, () => BadgeAsset> = {
-    'github-license': () =>
-      buildGithubLicenseBadge({
-        repository:
-          params['repository'] ??
-          (params['owner'] && params['repo'] ? `${params['owner']}/${params['repo']}` : ''),
-        ...cleanOptions,
-        context,
-      }),
-    'npm-downloads': () =>
-      buildNpmDownloadsBadge({
-        packageName: params['packageName'] ?? params['package'] ?? '',
-        ...(params['period'] ? { period: params['period'] } : {}),
-        ...cleanOptions,
-        context,
-      }),
-    static: () => {
-      const { label, ...rest } = cleanOptions
-      return buildStaticBadge({
-        label: typeof label === 'string' ? label : '',
-        ...rest,
-        context,
-      })
-    },
-    'tech-stack': () => {
-      const name = params['name'] ?? ''
-      return buildTechStackBadge({
-        name,
-        ...cleanOptions,
-        context,
-      })
-    },
+/** One badge line and what its section gives it. */
+type BadgeLine = Readonly<{
+  /** The line's own `key=value` pairs. */
+  params: Params
+  /** The section's first `config` line, `{}` without one. */
+  config: Params
+  context: BadgeContext
+}>
+
+/** Turns a badge line into a badge ready to render. A throw is a soft failure: the caller reports it and drops the badge. */
+type BadgeRenderer = (line: BadgeLine) => ThemedBadge
+
+const fallbackTheme = (baseTheme: string | undefined): BaseTheme =>
+  baseTheme === 'light' ? 'light' : 'dark'
+
+/** A Shields badge: inline, `config` values under the line's own, unknown keys ignored (SPEC.md 3.4). */
+const shields =
+  (
+    build: (params: Params, options: ShieldsOptions, context: BadgeContext) => BadgeAsset
+  ): BadgeRenderer =>
+  ({ params, config, context }) => {
+    const configOptions = transformBadgeParams(config)
+    const ownOptions = transformBadgeParams(params)
+    const options =
+      Object.keys(configOptions).length > 0
+        ? mergeBadgeOptions(configOptions, ownOptions)
+        : ownOptions
+    return {
+      badge: build(params, omitNil(options), context),
+      baseTheme: fallbackTheme(options.baseTheme),
+    }
   }
 
-  try {
-    const builder = builders[variant]
-    return builder ? builder() : undefined
-  } catch (error) {
-    reportBadgeError(error, variant, entry, sectionId, reportMessage)
-    return undefined
-  }
+/** One renderer per variant the badge package builds. A new variant fails the typecheck here until it has one. */
+const BADGE_RENDERERS: Readonly<Record<BadgeVariant, BadgeRenderer>> = {
+  'github-license': shields((params, options, context) =>
+    buildGithubLicenseBadge({
+      repository:
+        params['repository'] ??
+        (params['owner'] && params['repo'] ? `${params['owner']}/${params['repo']}` : ''),
+      ...options,
+      context,
+    })
+  ),
+  'npm-downloads': shields((params, options, context) =>
+    buildNpmDownloadsBadge({
+      packageName: params['packageName'] ?? params['package'] ?? '',
+      ...(params['period'] ? { period: params['period'] } : {}),
+      ...options,
+      context,
+    })
+  ),
+  static: shields((_params, { label, ...rest }, context) =>
+    buildStaticBadge({ label: typeof label === 'string' ? label : '', ...rest, context })
+  ),
+  'tech-stack': shields((params, options, context) =>
+    buildTechStackBadge({ name: params['name'] ?? '', ...options, context })
+  ),
 }
-
-type ThemedBadge = Readonly<{ badge: BadgeAsset; baseTheme: 'dark' | 'light' }>
 
 // renderAssets inserts strings into HTML as-is, so attribute values are escaped here.
 const escapeText = (value: string): string =>
@@ -308,9 +312,7 @@ export const renderBadgesMarkdown = (
   spec: PromatDslSectionSpec,
   reportMessage: (message: string) => void = noop
 ): string => {
-  const configEntry = spec.entries.find(entry => entry.kind === 'config')
-  const configOptions = configEntry ? transformBadgeParams(configEntry.params) : {}
-  const hasConfigOptions = Object.keys(configOptions).length > 0
+  const config = spec.entries.find(entry => entry.kind === 'config')?.params ?? {}
 
   const badges = spec.entries.flatMap(entry => {
     if (entry.kind === 'config') {
@@ -331,14 +333,17 @@ export const renderBadgesMarkdown = (
       return []
     }
 
-    const entryOptions = transformBadgeParams(entry.params)
-    const mergedOptions = hasConfigOptions
-      ? mergeBadgeOptions(configOptions, entryOptions)
-      : entryOptions
-    const badge = buildBadgeAsset(variant, entry, mergedOptions, spec.sectionId, reportMessage)
-    const baseTheme: ThemedBadge['baseTheme'] =
-      mergedOptions.baseTheme === 'light' ? 'light' : 'dark'
-    return badge ? [{ badge, baseTheme }] : []
+    const context = {
+      rowId: entry.params['id'] ?? entry.line,
+      details: { sectionId: spec.sectionId, entryKind: entry.kind },
+    } satisfies BadgeContext
+
+    try {
+      return [BADGE_RENDERERS[variant]({ params: entry.params, config, context })]
+    } catch (error) {
+      reportBadgeError(error, variant, entry, spec.sectionId, reportMessage)
+      return []
+    }
   })
 
   return badges.length > 0 ? renderThemedBadges(badges) : ''
