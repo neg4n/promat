@@ -143,8 +143,8 @@ importers:
         specifier: ^3.0.2
         version: 3.0.2
       '@igorklepacki/github-badges':
-        specifier: ^1.2.0
-        version: 1.2.0
+        specifier: ^1.3.0
+        version: 1.3.0
       '@jitl/quickjs-singlefile-cjs-release-sync':
         specifier: 0.32.0
         version: 0.32.0
@@ -164,8 +164,8 @@ importers:
         specifier: ^11.0.0
         version: 11.0.0
       remark-rehype-github-markdown-theme-aware-assets:
-        specifier: ^1.1.0
-        version: 1.1.0
+        specifier: ^1.2.0
+        version: 1.2.0
       remark-stringify:
         specifier: ^11.0.0
         version: 11.0.0
@@ -180,8 +180,8 @@ importers:
   packages/sdk:
     devDependencies:
       '@igorklepacki/github-badges':
-        specifier: ^1.2.0
-        version: 1.2.0
+        specifier: ^1.3.0
+        version: 1.3.0
       '@promat/parser':
         specifier: workspace:*
         version: link:../parser
@@ -933,8 +933,8 @@ packages:
   '@emnapi/wasi-threads@1.2.2':
     resolution: {integrity: sha512-c95qOXkHdydNKhscBTebqEC1CVAZpyqOfVfBzQ1qgzyl3gfeldUjIggDbIZgDKsHLgnsM+igH7TJ/eAasaVuMA==}
 
-  '@igorklepacki/github-badges@1.2.0':
-    resolution: {integrity: sha512-BftKD5RubfBjboCwWRTnAgYE2eGAbxMuPwyIVdaVbDPzpOY0ewg00IHn3n5bDmMJBKlneuPAFipiuHXuONRWjA==}
+  '@igorklepacki/github-badges@1.3.0':
+    resolution: {integrity: sha512-inHu4h/9+tPIqfKyheUl13/wEGwPLNatR0bWdasRleF6dAwPn05iCnyr0Zqof1sQfwvDclOUUmzn/zLKaBCWEw==}
 
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
@@ -3156,8 +3156,8 @@ packages:
   remark-parse@11.0.0:
     resolution: {integrity: sha512-FCxlKLNGknS5ba/1lmpYijMUzX2esxW5xQqjWxw2eHFfS2MSdaHVINFmhjo+qN1WhZhNimq0dZATN9pH0IDrpA==}
 
-  remark-rehype-github-markdown-theme-aware-assets@1.1.0:
-    resolution: {integrity: sha512-93rqCceUHjT3wgclUqvuNNlFsusNHtTwqS3NQ5HmG6Wr+Yblzx8Q0napx5W4YegNR03PQ+4TSY8oe6nC4ZnOfA==}
+  remark-rehype-github-markdown-theme-aware-assets@1.2.0:
+    resolution: {integrity: sha512-bV+s9PJIC+8YuyfoWioboqNrQWiyYP6gxf3vwXVMBnjzEHCb6xfP88nyxXl7W/BzyvI1PI7iWCznrTT3vsWz2Q==}
 
   remark-stringify@11.0.0:
     resolution: {integrity: sha512-1OSmLd3awB/t8qdoEOMazZkNsfVTeY4fTsgzcQFdXNq8ToTN4ZGwrMnlda4K6smTFKD+GRV6O48i6Z4iKgPPpw==}
@@ -4749,7 +4749,7 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@igorklepacki/github-badges@1.2.0': {}
+  '@igorklepacki/github-badges@1.3.0': {}
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
@@ -7129,7 +7129,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  remark-rehype-github-markdown-theme-aware-assets@1.1.0:
+  remark-rehype-github-markdown-theme-aware-assets@1.2.0:
     dependencies:
       hastscript: 9.0.3
       property-information: 6.5.0

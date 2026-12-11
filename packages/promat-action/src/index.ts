@@ -13,9 +13,12 @@ import {
   type BadgeAsset,
   BadgeGenerationError,
   buildGithubLicenseBadge,
+  buildMaintenanceCompleteBadge,
   buildNpmDownloadsBadge,
   buildStaticBadge,
   buildTechStackBadge,
+  maintenanceCompleteBadgeOptionsSchema,
+  type StandardSchemaV1,
 } from '@igorklepacki/github-badges'
 import type { PromatDslSectionSpec, PromatSectionContext, PromatSectionSpec } from '@promat/core'
 import { remarkPromat } from '@promat/core'
@@ -27,7 +30,7 @@ import {
 } from '@promat/parser'
 import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
-import { renderAssets } from 'remark-rehype-github-markdown-theme-aware-assets'
+import { type AssetInput, renderAssets } from 'remark-rehype-github-markdown-theme-aware-assets'
 import remarkStringify from 'remark-stringify'
 import { unified } from 'unified'
 import { type GitSnapshot, readGitSnapshot } from './git-snapshot'
@@ -227,7 +230,13 @@ const omitNil = <T extends object>(value: T): T => {
 
 type BaseTheme = 'dark' | 'light'
 
-type ThemedBadge = Readonly<{ badge: BadgeAsset; baseTheme: BaseTheme }>
+/** Where a badge image sits in the README line. */
+type BadgeLayout =
+  | Readonly<{ kind: 'inline' }>
+  | Readonly<{ kind: 'float'; side: 'right'; width: number }>
+
+/** A badge ready for the asset renderer. `layout` is required, so a new variant cannot get one by omission. */
+type ThemedBadge = Readonly<{ badge: BadgeAsset; baseTheme: BaseTheme; layout: BadgeLayout }>
 
 /** One badge line and what its section gives it. */
 type BadgeLine = Readonly<{
@@ -240,6 +249,10 @@ type BadgeLine = Readonly<{
 
 /** Turns a badge line into a badge ready to render. A throw is a soft failure: the caller reports it and drops the badge. */
 type BadgeRenderer = (line: BadgeLine) => ThemedBadge
+
+const INLINE = { kind: 'inline' } as const satisfies BadgeLayout
+/** The card floats right at the width its SVG is drawn at. */
+const CARD_LAYOUT = { kind: 'float', side: 'right', width: 340 } as const satisfies BadgeLayout
 
 const fallbackTheme = (baseTheme: string | undefined): BaseTheme =>
   baseTheme === 'light' ? 'light' : 'dark'
@@ -259,8 +272,80 @@ const shields =
     return {
       badge: build(params, omitNil(options), context),
       baseTheme: fallbackTheme(options.baseTheme),
+      layout: INLINE,
     }
   }
+
+/** Validates with the badge package's own schema, so its rules (the scopes, the themes) are not repeated here. */
+const parseOptions = <Options>(
+  schema: StandardSchemaV1<Options, Options>,
+  candidate: unknown,
+  context: BadgeContext
+): Options => {
+  const result = schema['~standard'].validate(candidate)
+  if (result instanceof Promise) {
+    throw new Error('the badge options schema did not validate synchronously.')
+  }
+  if (result.issues) {
+    throw new BadgeGenerationError(
+      'INVALID_INPUT',
+      result.issues.map(issue => issue.message).join('; '),
+      context
+    )
+  }
+  return result.value
+}
+
+const CARD_KEYS: ReadonlySet<string> = new Set([
+  'scope',
+  'href',
+  'alt',
+  'baseTheme',
+  'baseUrl',
+  'id',
+  'type',
+])
+
+/**
+ * The maintenance-complete card: floated right, strict about its keys, and never without a real link,
+ * because its image says "Click to see what this means". From `config` it takes only `baseTheme`:
+ * the other `config` keys are Shields parameters.
+ */
+const maintenanceCompleteCard: BadgeRenderer = ({ params, config, context }) => {
+  const unknownKeys = Object.keys(params).filter(key => !CARD_KEYS.has(key))
+  if (unknownKeys.length > 0) {
+    throw new BadgeGenerationError(
+      'INVALID_INPUT',
+      `A maintenance-complete card does not take ${unknownKeys.map(key => `\`${key}\``).join(', ')}. Its keys are scope, href, alt, baseTheme, baseUrl and id.`,
+      context
+    )
+  }
+  const href = params['href']?.trim()
+  if (!href || href === '#') {
+    throw new BadgeGenerationError(
+      'INVALID_INPUT',
+      'A maintenance-complete card needs `href`, the page that explains it: its image says "Click to see what this means".',
+      context
+    )
+  }
+  const options = parseOptions(
+    maintenanceCompleteBadgeOptionsSchema,
+    omitNil({
+      scope: params['scope'],
+      href,
+      alt: params['alt'],
+      baseUrl: params['baseUrl'],
+      baseTheme: params['baseTheme'] ?? config['baseTheme'],
+      context,
+    }),
+    context
+  )
+  return {
+    badge: buildMaintenanceCompleteBadge(options),
+    baseTheme: fallbackTheme(options.baseTheme),
+    layout: CARD_LAYOUT,
+  }
+}
 
 /** One renderer per variant the badge package builds. A new variant fails the typecheck here until it has one. */
 const BADGE_RENDERERS: Readonly<Record<BadgeVariant, BadgeRenderer>> = {
@@ -273,6 +358,7 @@ const BADGE_RENDERERS: Readonly<Record<BadgeVariant, BadgeRenderer>> = {
       context,
     })
   ),
+  'maintenance-complete': maintenanceCompleteCard,
   'npm-downloads': shields((params, options, context) =>
     buildNpmDownloadsBadge({
       packageName: params['packageName'] ?? params['package'] ?? '',
@@ -295,15 +381,36 @@ const escapeText = (value: string): string =>
 const escapeUrl = (value: string): string =>
   value.replace(/"/g, '%22').replace(/</g, '%3C').replace(/>/g, '%3E')
 
-/** One `<picture>` per badge with light and dark sources, so badges follow the reader's GitHub theme. */
+/** The only place that names the asset renderer's image attributes. */
+const imageAttributes = (layout: BadgeLayout): Pick<AssetInput, 'align' | 'width'> => {
+  switch (layout.kind) {
+    case 'inline':
+      return {}
+    case 'float':
+      return { align: layout.side, width: layout.width }
+    default: {
+      const _exhaustive: never = layout
+      return _exhaustive
+    }
+  }
+}
+
+/**
+ * One `<picture>` per badge with light and dark sources, so badges follow the reader's GitHub theme.
+ * Floated badges lead the line: a float starts at the row it is written on.
+ */
 const renderThemedBadges = (badges: ReadonlyArray<ThemedBadge>): string =>
   renderAssets(
-    badges.map(({ badge, baseTheme }) => ({
+    [
+      ...badges.filter(({ layout }) => layout.kind === 'float'),
+      ...badges.filter(({ layout }) => layout.kind !== 'float'),
+    ].map(({ badge, baseTheme, layout }) => ({
       alt: escapeText(badge.alt ?? ''),
       href: escapeUrl(badge.href?.trim() ? badge.href : '#'),
       srcLight: escapeUrl(badge.srcLight),
       srcDark: escapeUrl(badge.srcDark),
       baseTheme,
+      ...imageAttributes(layout),
     })),
     { singleLineOutput: true }
   )

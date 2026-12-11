@@ -23,6 +23,7 @@ Use this skill for Promat authoring and integration work.
 5. Avoid running write-token automation on untrusted pull request code.
 6. Preserve strict drift behavior: direct edits inside generated regions should fail.
 7. For `script` sections, keep the output a function of the context (no clocks or randomness) and remember a release-dependent block opens a PR on every release.
+8. Add a `maintenance-complete` card only when the owner says the project is complete and names the page `href` links to. Never invent the link.
 
 ## Promat Repository Maintenance
 

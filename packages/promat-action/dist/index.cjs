@@ -36018,7 +36018,7 @@ function createLoggerContext(options) {
         logger: clientLogger,
     };
 }
-const context$2 = createLoggerContext({
+const context$3 = createLoggerContext({
     logLevelEnvVarName: "TYPESPEC_RUNTIME_LOG_LEVEL",
     namespace: "typeSpecRuntime",
 });
@@ -36028,7 +36028,7 @@ const context$2 = createLoggerContext({
  * @hidden
  */
 function createClientLogger$1(namespace) {
-    return context$2.createClientLogger(namespace);
+    return context$3.createClientLogger(namespace);
 }
 
 // Copyright (c) Microsoft Corporation.
@@ -40691,7 +40691,7 @@ function multipartPolicy$1() {
 
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
-const context$1 = createLoggerContext({
+const context$2 = createLoggerContext({
     logLevelEnvVarName: "AZURE_LOG_LEVEL",
     namespace: "azure",
 });
@@ -40701,7 +40701,7 @@ const context$1 = createLoggerContext({
  * @hidden
  */
 function createClientLogger(namespace) {
-    return context$1.createClientLogger(namespace);
+    return context$2.createClientLogger(namespace);
 }
 
 // Copyright (c) Microsoft Corporation.
@@ -115825,7 +115825,7 @@ function getOctokitOptions(token, options) {
     return opts;
 }
 
-const context = new Context();
+const context$1 = new Context();
 /**
  * Returns a hydrated octokit ready to use for GitHub Actions
  *
@@ -161089,9 +161089,9 @@ function mergeThemePresets(overrides) {
 	if (!merged.dark || !merged.light) throw new BadgeGenerationError("CONFIGURATION_ERROR", "Theme presets must include both 'dark' and 'light' entries.");
 	return merged;
 }
-function resolveBaseUrl(overridden) {
-	if (!overridden) return DEFAULT_BASE_URL;
-	return overridden.replace(/\/$/u, "") || "https://img.shields.io";
+function resolveBaseUrl(overridden, fallback = DEFAULT_BASE_URL) {
+	if (!overridden) return fallback;
+	return overridden.replace(/\/$/u, "") || fallback;
 }
 function resolveBadgeStyle(style) {
 	const resolved = style ?? "flat";
@@ -161102,6 +161102,11 @@ function resolveTheme(theme, presets) {
 	if (!theme) return DEFAULT_THEME;
 	if (!presets[theme]) throw new BadgeGenerationError("CONFIGURATION_ERROR", `Unknown theme '${theme}' requested.`);
 	return theme;
+}
+function requireThemePreset(presets, theme) {
+	const preset = presets[theme];
+	if (!preset) throw new BadgeGenerationError("CONFIGURATION_ERROR", `Theme '${theme}' does not have a matching preset configured.`);
+	return preset;
 }
 function resolveConfig(overrides) {
 	const themePresets = mergeThemePresets(overrides?.themePresets);
@@ -161145,8 +161150,7 @@ function extractContextOverrides(options) {
 function composeWithResolved(options, resolved) {
 	const style = resolveBadgeStyle(options.style);
 	const theme = resolveTheme(options.theme, resolved.themePresets);
-	const preset = resolved.themePresets[theme];
-	if (!preset) throw new BadgeGenerationError("CONFIGURATION_ERROR", `Theme '${theme}' does not have a matching preset configured.`);
+	const preset = requireThemePreset(resolved.themePresets, theme);
 	const path = normalizePath(options.path);
 	const params = new URLSearchParams();
 	params.set("style", style);
@@ -161175,22 +161179,31 @@ function createComposeOptions(options, style, theme) {
 	if (options.themePresets !== void 0) composed.themePresets = options.themePresets;
 	return composed;
 }
-function buildAsset$1(options) {
-	const resolvedConfig = resolveConfig(extractContextOverrides(options));
-	const style = resolveBadgeStyle(options.style);
-	const srcDark = composeWithResolved(createComposeOptions(options, style, "dark"), resolvedConfig);
-	const srcLight = composeWithResolved(createComposeOptions(options, style, "light"), resolvedConfig);
-	const baseTheme = resolveTheme(options.baseTheme, resolvedConfig.themePresets);
+function selectThemeSources({ baseTheme, themePresets, composeUrl }) {
+	const srcDark = composeUrl("dark");
+	const srcLight = composeUrl("light");
+	const theme = resolveTheme(baseTheme, themePresets);
 	let src;
-	if (baseTheme === "dark") src = srcDark;
-	else if (baseTheme === "light") src = srcLight;
-	else src = composeWithResolved(createComposeOptions(options, style, baseTheme), resolvedConfig);
+	if (theme === "dark") src = srcDark;
+	else if (theme === "light") src = srcLight;
+	else src = composeUrl(theme);
 	return {
-		alt: options.alt,
-		href: options.href,
 		src,
 		srcDark,
 		srcLight
+	};
+}
+function buildAsset$1(options) {
+	const resolvedConfig = resolveConfig(extractContextOverrides(options));
+	const style = resolveBadgeStyle(options.style);
+	return {
+		alt: options.alt,
+		href: options.href,
+		...selectThemeSources({
+			baseTheme: options.baseTheme,
+			themePresets: resolvedConfig.themePresets,
+			composeUrl: (theme) => composeWithResolved(createComposeOptions(options, style, theme), resolvedConfig)
+		})
 	};
 }
 // src/utils.ts
@@ -161248,11 +161261,11 @@ function applyVariantContext(context, variant) {
 	};
 }
 // src/variants/github-license.ts
-function resolveAlt$2(repository, provided) {
+function resolveAlt$3(repository, provided) {
 	if (provided) return provided;
 	return `License information for ${repository}`;
 }
-function resolveHref$3(owner, name, provided) {
+function resolveHref$4(owner, name, provided) {
 	if (provided) return provided;
 	return `https://github.com/${owner}/${name}/blob/HEAD/LICENSE`;
 }
@@ -161264,8 +161277,8 @@ function buildGithubLicenseBadge(options) {
 	const repo = parseGithubRepository(trimmed, context);
 	return buildAsset$1({
 		path: `github/license/${repo.owner}/${repo.name}`,
-		alt: resolveAlt$2(`${repo.owner}/${repo.name}`, options.alt),
-		href: resolveHref$3(repo.owner, repo.name, options.href),
+		alt: resolveAlt$3(`${repo.owner}/${repo.name}`, options.alt),
+		href: resolveHref$4(repo.owner, repo.name, options.href),
 		label: options.label ?? "license",
 		logo: options.logo ?? "github",
 		...options.message === void 0 ? {} : { message: options.message },
@@ -161275,6 +161288,63 @@ function buildGithubLicenseBadge(options) {
 		...options.baseUrl === void 0 ? {} : { baseUrl: options.baseUrl },
 		...options.themePresets === void 0 ? {} : { themePresets: options.themePresets }
 	});
+}
+// src/variants/maintenance-complete.ts
+const DEFAULT_GENERATOR_BASE_URL = "https://neg4n.dev";
+const COMPLETE_BADGE_PATH = "badges/v1/complete.svg";
+const SCOPE_ALT_TEXT = {
+	dependencies: "It only receives security updates for its dependencies.",
+	"first-party": "It only receives fixes for security vulnerabilities found in its own code.",
+	security: "It only receives security fixes."
+};
+const HEX_COLOR = /^(?:[\da-f]{3}|[\da-f]{6})$/iu;
+function isMaintenanceCompleteScope(value) {
+	return Object.hasOwn(SCOPE_ALT_TEXT, value);
+}
+function normalizeColor(value) {
+	if (!HEX_COLOR.test(value)) return value;
+	const lower = value.toLowerCase();
+	if (lower.length === 6) return lower;
+	return [...lower].map((digit) => digit + digit).join("");
+}
+function resolveHref$3(provided) {
+	const trimmed = provided?.trim();
+	if (!trimmed) return "#";
+	return trimmed;
+}
+function resolveAlt$2(scope, provided) {
+	if (provided) return provided;
+	return `This software is not abandoned. It is complete. ${SCOPE_ALT_TEXT[scope]}`;
+}
+function composeCompleteUrl({ baseUrl, preset, scope, extraQuery }) {
+	const params = new URLSearchParams();
+	params.set("color", normalizeColor(preset.color));
+	params.set("labelColor", normalizeColor(preset.labelColor));
+	params.set("logoColor", normalizeColor(preset.logoColor));
+	params.set("scope", scope);
+	for (const [key, value] of Object.entries(extraQuery ?? {})) appendQueryParam(params, key, value);
+	return `${baseUrl}/${COMPLETE_BADGE_PATH}?${params.toString()}`;
+}
+function buildMaintenanceCompleteBadge(options) {
+	const context = applyVariantContext(options.context, "maintenance-complete");
+	const scope = options.scope ?? "dependencies";
+	if (!isMaintenanceCompleteScope(scope)) throw new BadgeGenerationError("INVALID_INPUT", `Unsupported maintenance-complete scope '${scope}'.`, context);
+	const baseUrl = resolveBaseUrl(options.baseUrl, DEFAULT_GENERATOR_BASE_URL);
+	const themePresets = mergeThemePresets(options.themePresets);
+	return {
+		alt: resolveAlt$2(scope, options.alt),
+		href: resolveHref$3(options.href),
+		...selectThemeSources({
+			baseTheme: options.baseTheme,
+			themePresets,
+			composeUrl: (theme) => composeCompleteUrl({
+				baseUrl,
+				preset: requireThemePreset(themePresets, theme),
+				scope,
+				extraQuery: options.extraQuery
+			})
+		})
+	};
 }
 // src/variants/npm-downloads.ts
 const DEFAULT_PERIOD_MAP = { year: "npm/dy" };
@@ -161417,6 +161487,11 @@ const themePreset = objectOf({
 	"labelColor",
 	"logoColor"
 ]);
+const context = objectOf({
+	rowId: stringOrNumber,
+	variant: string$2,
+	details: record
+});
 const commonFields = {
 	alt: string$2,
 	href: string$2,
@@ -161428,17 +161503,10 @@ const commonFields = {
 	baseUrl: string$2,
 	extraQuery: recordOf(string$2),
 	themePresets: recordOf(themePreset),
-	context: objectOf({
-		rowId: stringOrNumber,
-		variant: string$2,
-		details: record
-	})
+	context
 };
 function createOptionsSchema(fields, required, build) {
-	const checkOptions = objectOf({
-		...commonFields,
-		...fields
-	}, required);
+	const checkOptions = objectOf(fields, required);
 	return { "~standard": {
 		version: 1,
 		vendor: VENDOR,
@@ -161457,13 +161525,29 @@ function createOptionsSchema(fields, required, build) {
 		}
 	} };
 }
-createOptionsSchema({}, ["label"], buildStaticBadge);
-createOptionsSchema({ name: string$2 }, ["name"], buildTechStackBadge);
 createOptionsSchema({
+	...commonFields,
+	name: string$2
+}, ["name"], buildTechStackBadge);
+createOptionsSchema({
+	...commonFields,
 	packageName: string$2,
 	period: string$2
 }, ["packageName"], buildNpmDownloadsBadge);
-createOptionsSchema({ repository: string$2 }, ["repository"], buildGithubLicenseBadge);
+createOptionsSchema({
+	...commonFields,
+	repository: string$2
+}, ["repository"], buildGithubLicenseBadge);
+const maintenanceCompleteBadgeOptionsSchema = createOptionsSchema({
+	scope: string$2,
+	alt: string$2,
+	href: string$2,
+	baseTheme: string$2,
+	extraQuery: recordOf(string$2),
+	baseUrl: string$2,
+	themePresets: recordOf(themePreset),
+	context
+}, [], buildMaintenanceCompleteBadge);
 
 var n=function(t,s,r,e){var u;s[0]=0;for(var h=1;h<s.length;h++){var p=s[h++],a=s[h]?(s[0]|=p?1:2,r[s[h++]]):s[++h];3===p?e[0]=a:4===p?e[1]=Object.assign(e[1]||{},a):5===p?(e[1]=e[1]||{})[s[++h]]=a:6===p?e[1][s[++h]]+=a+"":p?(u=t.apply(a,n(t,a,r,["",null])),e.push(u),a[0]?s[0]|=2:(s[h-2]=0,s[h]=u)):e.push(a);}return e},t=new Map;function htm(s){var r=t.get(this);return r||(r=new Map,t.set(this,r)),(r=n(this,r.get(s)||(r.set(s,r=function(n){for(var t,s,r=1,e="",u="",h=[0],p=function(n){1===r&&(n||(e=e.replace(/^\s*\n\s*|\s*\n\s*$/g,"")))?h.push(0,n,e):3===r&&(n||e)?(h.push(3,n,e),r=2):2===r&&"..."===e&&n?h.push(4,n,0):2===r&&e&&!n?h.push(5,0,true,e):r>=5&&((e||!n&&5===r)&&(h.push(r,0,e,s),r=6),n&&(h.push(r,n,0,s),r=6)),e="";},a=0;a<n.length;a++){a&&(1===r&&p(),p(a));for(var l=0;l<n[a].length;l++)t=n[a][l],1===r?"<"===t?(p(),h=[h],r=3):e+=t:4===r?"--"===e&&">"===t?(r=1,e=""):e=t+e[0]:u?t===u?u="":e+=t:'"'===t||"'"===t?u=t:">"===t?(p(),r=1):r&&("="===t?(r=5,s=e,e=""):"/"===t&&(r<5||">"===n[a][l+1])?(p(),3===r&&(h=h[0]),r=h,(h=h[0]).push(2,0,r),r=0):" "===t||"\t"===t||"\n"===t||"\r"===t?(p(),r=2):e+=t),3===r&&"!--"===e&&(r=4,h=h[0]);}return p(),h}(s)),r),arguments,[])).length>1?r:r[0]}
 
@@ -193790,7 +193874,10 @@ const ASSET_KEYS = /* @__PURE__ */ new Set([
 	"srcDark",
 	"metadata",
 	"includeThemedPicture",
-	"baseTheme"
+	"baseTheme",
+	"align",
+	"width",
+	"height"
 ]);
 function describeType(value) {
 	if (typeof value === "number") return Number.isFinite(value) ? "number" : String(value);
@@ -193887,6 +193974,41 @@ function checkBaseTheme(value) {
 		messages: ["Invalid input"]
 	};
 }
+function checkAlign(value) {
+	if (value === void 0 || value === "left" || value === "right") return {
+		typed: true,
+		value,
+		messages: []
+	};
+	return {
+		typed: false,
+		messages: ["Invalid option: expected one of \"left\"|\"right\""]
+	};
+}
+function checkDimension(value) {
+	if (value === void 0) return {
+		typed: true,
+		value,
+		messages: []
+	};
+	if (typeof value !== "number" || !Number.isFinite(value)) return {
+		typed: false,
+		messages: [expected("number", value)]
+	};
+	if (!Number.isSafeInteger(value)) return {
+		typed: false,
+		messages: ["Invalid input: expected int, received number"]
+	};
+	if (value <= 0) return {
+		typed: false,
+		messages: ["Too small: expected number to be >0"]
+	};
+	return {
+		typed: true,
+		value,
+		messages: []
+	};
+}
 function unrecognizedKeysMessage(asset) {
 	const keys = [];
 	for (const key in asset) if (!ASSET_KEYS.has(key)) keys.push(key);
@@ -193904,6 +194026,9 @@ function reportFieldIssues(fields, label, report) {
 	for (const key of fields.metadata.symbolKeys) report("asset-input/invalid-field", "Invalid key in record", ["metadata", key]);
 	for (const message of fields.includeThemedPicture.messages) report("asset-input/invalid-field", message, ["includeThemedPicture"]);
 	for (const message of fields.baseTheme.messages) report("asset-input/invalid-field", message, ["baseTheme"]);
+	for (const message of fields.align.messages) report("asset-input/invalid-field", message, ["align"]);
+	for (const message of fields.width.messages) report("asset-input/invalid-field", message, ["width"]);
+	for (const message of fields.height.messages) report("asset-input/invalid-field", message, ["height"]);
 }
 function reportCrossFieldIssues(asset, label, report) {
 	const hasSrc = asset.src !== void 0 && asset.src.length > 0;
@@ -193933,6 +194058,9 @@ function buildAsset(input, values) {
 	if ("metadata" in input) asset.metadata = values.metadata;
 	if ("includeThemedPicture" in input) asset.includeThemedPicture = values.includeThemedPicture;
 	if ("baseTheme" in input) asset.baseTheme = values.baseTheme;
+	if ("align" in input) asset.align = values.align;
+	if ("width" in input) asset.width = values.width;
+	if ("height" in input) asset.height = values.height;
 	return asset;
 }
 function checkFields(input) {
@@ -193944,7 +194072,10 @@ function checkFields(input) {
 		srcDark: checkOptionalString("srcDark" in input ? input.srcDark : void 0),
 		metadata: checkMetadata("metadata" in input ? input.metadata : void 0),
 		includeThemedPicture: checkIncludeThemedPicture("includeThemedPicture" in input ? input.includeThemedPicture : void 0),
-		baseTheme: checkBaseTheme("baseTheme" in input ? input.baseTheme : void 0)
+		baseTheme: checkBaseTheme("baseTheme" in input ? input.baseTheme : void 0),
+		align: checkAlign("align" in input ? input.align : void 0),
+		width: checkDimension("width" in input ? input.width : void 0),
+		height: checkDimension("height" in input ? input.height : void 0)
 	};
 }
 function validateAsset(input, index) {
@@ -193967,12 +194098,12 @@ function validateAsset(input, index) {
 		}));
 	};
 	const fields = checkFields(input);
-	const { alt, href, src, srcLight, srcDark, metadata, includeThemedPicture, baseTheme } = fields;
+	const { alt, href, src, srcLight, srcDark, metadata, includeThemedPicture, baseTheme, align, width, height } = fields;
 	const label = alt.typed && alt.value.length > 0 ? alt.value : `#${index}`;
 	reportFieldIssues(fields, label, report);
 	const unrecognized = unrecognizedKeysMessage(input);
 	if (unrecognized !== void 0) report("asset-input/invalid-field", unrecognized, []);
-	if (!alt.typed || !href.typed || !src.typed || !srcLight.typed || !srcDark.typed || !metadata.typed || !includeThemedPicture.typed || !baseTheme.typed) return {
+	if (!alt.typed || !href.typed || !src.typed || !srcLight.typed || !srcDark.typed || !metadata.typed || !includeThemedPicture.typed || !baseTheme.typed || !align.typed || !width.typed || !height.typed) return {
 		valid: false,
 		issues
 	};
@@ -193984,7 +194115,10 @@ function validateAsset(input, index) {
 		srcDark: srcDark.value,
 		metadata: metadata.value,
 		includeThemedPicture: includeThemedPicture.value,
-		baseTheme: baseTheme.value
+		baseTheme: baseTheme.value,
+		align: align.value,
+		width: width.value,
+		height: height.value
 	});
 	reportCrossFieldIssues(asset, label, report);
 	return issues.length > 0 ? {
@@ -194068,6 +194202,15 @@ function resolveAssetOptions(asset, defaults) {
 	if (typeof defaults.indent === "string") options.indent = defaults.indent;
 	return options;
 }
+function createImageElement(asset, src) {
+	const properties = {};
+	if (asset.align !== void 0) properties.align = asset.align;
+	if (asset.width !== void 0) properties.width = asset.width;
+	if (asset.height !== void 0) properties.height = asset.height;
+	properties.alt = asset.alt;
+	properties.src = src;
+	return h("img", properties);
+}
 function createPictureAssetElement(asset, options) {
 	const fallbackSrc = getFallbackSrc(asset, options.baseTheme);
 	const pictureChildren = [];
@@ -194079,18 +194222,12 @@ function createPictureAssetElement(asset, options) {
 		media: "(prefers-color-scheme: dark)",
 		srcset: asset.srcDark
 	}));
-	pictureChildren.push(h("img", {
-		alt: asset.alt,
-		src: fallbackSrc
-	}));
+	pictureChildren.push(createImageElement(asset, fallbackSrc));
 	return h("a", { href: asset.href }, [h("picture", pictureChildren)]);
 }
 function createImageAssetElement(asset, options) {
 	const src = typeof asset.src === "string" && asset.src.trim().length > 0 ? asset.src : getFallbackSrc(asset, options.baseTheme);
-	return h("a", { href: asset.href }, [h("img", {
-		alt: asset.alt,
-		src
-	})]);
+	return h("a", { href: asset.href }, [createImageElement(asset, src)]);
 }
 function createAssetElement(asset, options) {
 	if (options.includeThemedPicture) return createPictureAssetElement(asset, options);
@@ -200024,6 +200161,8 @@ const reportBadgeError = (error, variant, entry, sectionId, reportMessage) => {
 const omitNil = (value) => {
     return Object.fromEntries(Object.entries(value).filter(([, entryValue]) => entryValue != null));
 };
+const INLINE = { kind: 'inline' };
+const CARD_LAYOUT = { kind: 'float', side: 'right', width: 340 };
 const fallbackTheme = (baseTheme) => baseTheme === 'light' ? 'light' : 'dark';
 const shields = (build) => ({ params, config, context }) => {
     const configOptions = transformBadgeParams(config);
@@ -200034,6 +200173,49 @@ const shields = (build) => ({ params, config, context }) => {
     return {
         badge: build(params, omitNil(options), context),
         baseTheme: fallbackTheme(options.baseTheme),
+        layout: INLINE,
+    };
+};
+const parseOptions = (schema, candidate, context) => {
+    const result = schema['~standard'].validate(candidate);
+    if (result instanceof Promise) {
+        throw new Error('the badge options schema did not validate synchronously.');
+    }
+    if (result.issues) {
+        throw new BadgeGenerationError('INVALID_INPUT', result.issues.map(issue => issue.message).join('; '), context);
+    }
+    return result.value;
+};
+const CARD_KEYS = new Set([
+    'scope',
+    'href',
+    'alt',
+    'baseTheme',
+    'baseUrl',
+    'id',
+    'type',
+]);
+const maintenanceCompleteCard = ({ params, config, context }) => {
+    const unknownKeys = Object.keys(params).filter(key => !CARD_KEYS.has(key));
+    if (unknownKeys.length > 0) {
+        throw new BadgeGenerationError('INVALID_INPUT', `A maintenance-complete card does not take ${unknownKeys.map(key => `\`${key}\``).join(', ')}. Its keys are scope, href, alt, baseTheme, baseUrl and id.`, context);
+    }
+    const href = params['href']?.trim();
+    if (!href || href === '#') {
+        throw new BadgeGenerationError('INVALID_INPUT', 'A maintenance-complete card needs `href`, the page that explains it: its image says "Click to see what this means".', context);
+    }
+    const options = parseOptions(maintenanceCompleteBadgeOptionsSchema, omitNil({
+        scope: params['scope'],
+        href,
+        alt: params['alt'],
+        baseUrl: params['baseUrl'],
+        baseTheme: params['baseTheme'] ?? config['baseTheme'],
+        context,
+    }), context);
+    return {
+        badge: buildMaintenanceCompleteBadge(options),
+        baseTheme: fallbackTheme(options.baseTheme),
+        layout: CARD_LAYOUT,
     };
 };
 const BADGE_RENDERERS = {
@@ -200043,6 +200225,7 @@ const BADGE_RENDERERS = {
         ...options,
         context,
     })),
+    'maintenance-complete': maintenanceCompleteCard,
     'npm-downloads': shields((params, options, context) => buildNpmDownloadsBadge({
         packageName: params['packageName'] ?? params['package'] ?? '',
         ...(params['period'] ? { period: params['period'] } : {}),
@@ -200054,12 +200237,28 @@ const BADGE_RENDERERS = {
 };
 const escapeText = (value) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const escapeUrl = (value) => value.replace(/"/g, '%22').replace(/</g, '%3C').replace(/>/g, '%3E');
-const renderThemedBadges = (badges) => renderAssets(badges.map(({ badge, baseTheme }) => ({
+const imageAttributes = (layout) => {
+    switch (layout.kind) {
+        case 'inline':
+            return {};
+        case 'float':
+            return { align: layout.side, width: layout.width };
+        default: {
+            const _exhaustive = layout;
+            return _exhaustive;
+        }
+    }
+};
+const renderThemedBadges = (badges) => renderAssets([
+    ...badges.filter(({ layout }) => layout.kind === 'float'),
+    ...badges.filter(({ layout }) => layout.kind !== 'float'),
+].map(({ badge, baseTheme, layout }) => ({
     alt: escapeText(badge.alt ?? ''),
     href: escapeUrl(badge.href?.trim() ? badge.href : '#'),
     srcLight: escapeUrl(badge.srcLight),
     srcDark: escapeUrl(badge.srcDark),
     baseTheme,
+    ...imageAttributes(layout),
 })), { singleLineOutput: true });
 const renderBadgesMarkdown = (spec, reportMessage = noop) => {
     const config = spec.entries.find(entry => entry.kind === 'config')?.params ?? {};
@@ -200395,11 +200594,11 @@ const run = async () => {
     if (!token) {
         throw promatError('missing GitHub token. Provide the token input or GITHUB_TOKEN.');
     }
-    const context$1 = context;
-    const defaultBranch = context$1.payload.repository?.['default_branch'];
+    const context = context$1;
+    const defaultBranch = context.payload.repository?.['default_branch'];
     const baseBranch = baseInput || defaultBranch || 'main';
-    if (context$1.eventName === 'pull_request') {
-        const pullRequest = context$1.payload.pull_request;
+    if (context.eventName === 'pull_request') {
+        const pullRequest = context.payload.pull_request;
         if (!pullRequest?.['merged']) {
             info('Pull request is not merged; skipping promat action.');
             return;
@@ -200417,9 +200616,9 @@ const run = async () => {
     const artifactDir = path$4.join(workspaceRoot, '.promat', 'action-artifacts');
     await mkdirP(cacheDir);
     await mkdirP(artifactDir);
-    const repoSlug = `${context$1.repo.owner}/${context$1.repo.repo}`;
+    const repoSlug = `${context.repo.owner}/${context.repo.repo}`;
     const cacheKeyPrefix = `${buildCacheKey(repoSlug, baseBranch, readmeInput, cacheSuffix)}-`;
-    const cacheKey = `${cacheKeyPrefix}${context$1.runId}-${context$1.runAttempt}`;
+    const cacheKey = `${cacheKeyPrefix}${context.runId}-${context.runAttempt}`;
     const cacheFile = path$4.join(cacheDir, 'manifest.json');
     await restoreCache([cacheFile], cacheKey, [cacheKeyPrefix]);
     const cachedManifest = (await readManifest(cacheFile)) ??
@@ -200517,8 +200716,8 @@ const run = async () => {
     await execGit(['push', '--set-upstream', 'origin', branchName], workspaceRoot);
     const octokit = getOctokit(token);
     const prResponse = await octokit.rest.pulls.create({
-        owner: context$1.repo.owner,
-        repo: context$1.repo.repo,
+        owner: context.repo.owner,
+        repo: context.repo.repo,
         base: baseBranch,
         head: branchName,
         title: prTitle,
