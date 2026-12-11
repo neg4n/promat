@@ -1,3 +1,13 @@
+## 0.3.3 (2026-12-11)
+
+### 🚀 Features
+
+- **action:** install sections read the package name from package.json ([619453a](https://github.com/neg4n/promat/commit/619453a))
+
+### ❤️ Thank You
+
+- Igor Klepacki @neg4n
+
 ## 0.3.2 (2026-12-10)
 
 ### 🚀 Features
