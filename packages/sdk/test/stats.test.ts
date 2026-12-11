@@ -142,6 +142,32 @@ describe('aggregateStats', () => {
     })
   })
 
+  it('counts a maintenance-complete card as a badge type and in no style row', () => {
+    const markdown = [
+      '<!-- promat:spec:badges top',
+      'config|style=social',
+      'maintenance-complete|href=#m',
+      'static|label=a',
+      '-->',
+      '<!-- promat:begin:badges top -->',
+      '<!-- promat:end:badges top -->',
+    ].join('\n')
+    const stats = aggregateStats([
+      report({ files: [{ path: 'README.md', sections: parseReadmeUsage(markdown) }] }),
+    ])
+
+    expect(stats.badges['maintenance-complete']).toEqual({ uses: 1, repos: 1 })
+    expect(stats.badges['static']).toEqual({ uses: 1, repos: 1 })
+    expect(stats.badgeStyles).toEqual({
+      flat: zero,
+      'flat-square': zero,
+      plastic: zero,
+      'for-the-badge': zero,
+      social: { uses: 1, repos: 1 },
+      other: zero,
+    })
+  })
+
   it('gives zero rows for an empty list and output that survives JSON', () => {
     const stats = aggregateStats([])
 

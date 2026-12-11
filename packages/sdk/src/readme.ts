@@ -12,6 +12,8 @@ import {
   type BadgeType,
   type BadgeUsage,
   type SectionUsage,
+  UNSTYLED_BADGE_TYPES,
+  type UnstyledBadgeType,
 } from './types'
 
 type SpecComment = Extract<PromatComment, { kind: 'spec' }>
@@ -102,28 +104,30 @@ const isBadgeType = (value: string | undefined): value is BadgeType =>
   BADGE_TYPES.some(type => type === value)
 const isBadgeStyle = (value: string): value is BadgeStyle =>
   BADGE_STYLES.some(style => style === value)
+const isUnstyled = (type: BadgeType): type is UnstyledBadgeType =>
+  UNSTYLED_BADGE_TYPES.some(unstyled => unstyled === type)
 
 /**
  * The badges a `badges` section declares (SPEC.md 4.1). Type: the entry kind, or `type` of a `badge` entry.
- * Style: the badge's `style`, else the first `config` entry's, else `flat`. Empty for any other section.
+ * Style: the badge's `style`, else the first `config` entry's, else `flat`; `null` for a card, which has none.
+ * Empty for any other section.
  */
 export const badgesOf = (section: SectionUsage): ReadonlyArray<BadgeUsage> => {
   if (section.type !== 'badges') {
     return []
   }
   const config = section.entries.find(entry => entry.kind === 'config')?.params ?? {}
-  return section.entries.flatMap(entry => {
+  return section.entries.flatMap((entry): ReadonlyArray<BadgeUsage> => {
     if (entry.kind === 'config') {
       return []
     }
     const kind = entry.kind.trim()
     const type = kind === 'badge' ? entry.params['type'] : kind
     const style = entry.params['style'] ?? config['style'] ?? 'flat'
-    return [
-      {
-        type: isBadgeType(type) ? type : 'other',
-        style: isBadgeStyle(style) ? style : 'other',
-      },
-    ]
+    const counted = isBadgeStyle(style) ? style : 'other'
+    if (!isBadgeType(type)) {
+      return [{ type: 'other', style: counted }]
+    }
+    return [isUnstyled(type) ? { type, style: null } : { type, style: counted }]
   })
 }
