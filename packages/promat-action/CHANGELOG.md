@@ -1,3 +1,13 @@
+## 0.3.4 (2026-12-11)
+
+### 🚀 Features
+
+- **action:** maintenance-complete card in badges sections ([928a08c](https://github.com/neg4n/promat/commit/928a08c))
+
+### ❤️ Thank You
+
+- Igor Klepacki @neg4n
+
 ## 0.3.3 (2026-12-11)
 
 ### 🚀 Features

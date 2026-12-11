@@ -1,6 +1,6 @@
 {
   "name": "@promat/promat-action",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Promat GitHub Action",
   "private": true,
   "type": "module",
