@@ -66,6 +66,7 @@ describe('aggregateStats', () => {
         'github-license': { uses: 1, repos: 1 },
         'npm-downloads': zero,
         'tech-stack': zero,
+        'maintenance-complete': zero,
         other: zero,
       },
       badgeStyles: {

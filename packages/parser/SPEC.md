@@ -132,7 +132,7 @@ static|label=old|label=new
 
 ### 3.4 Unknown keys
 
-Unknown keys are accepted and ignored. A misspelled key (for example `lable=`) is silently ignored, not reported. `install` is the exception: it rejects unknown keys (see §4.5).
+Unknown keys are accepted and ignored. A misspelled key (for example `lable=`) is silently ignored, not reported. `install` (§4.5) and the `maintenance-complete` card (§4.1) are the exceptions: they reject unknown keys.
 
 ---
 
@@ -142,14 +142,14 @@ Each section type defines which entry kinds you should use and what keys they ac
 
 ### 4.1 `badges`
 
-Define multiple badges in one section. Badges render in spec order on one line, separated by a space. Each badge is a linked `<picture>` with a light and a dark shields.io variant, so it follows the reader's GitHub theme.
+Define multiple badges in one section. Badges render in spec order on one line, separated by a space, except that a `maintenance-complete` card goes first. Each badge is a linked `<picture>` with a light and a dark variant, so it follows the reader's GitHub theme.
 
 **Entry kinds**
 
 - `config` (optional): defaults for every badge in the section. Only the first `config` line is used.
-- One line per badge, written as `<type>|...` or `badge|type=<type>|...`, where `<type>` is one of `static`, `github-license`, `npm-downloads`, `tech-stack`.
+- One line per badge, written as `<type>|...` or `badge|type=<type>|...`, where `<type>` is one of `static`, `github-license`, `npm-downloads`, `tech-stack`, `maintenance-complete`.
 
-**Keys for badges and `config`**
+**Keys for Shields badges and `config`**
 
 - `label`, `message`, `href`, `alt`, `logo`
 - `style`: `flat` (default) | `flat-square` | `plastic` | `for-the-badge` | `social`
@@ -158,7 +158,7 @@ Define multiple badges in one section. Badges render in spec order on one line, 
 - `query.<name>` or `query-<name>`: extra query parameter for the badge URL
 - `id` (optional): only used in error messages
 
-Badge values override `config` values.
+Badge values override `config` values. A `maintenance-complete` card takes only `baseTheme` from `config`.
 
 **Type‑specific keys**
 
@@ -166,6 +166,36 @@ Badge values override `config` values.
 - `github-license`: `repository` (`owner/repo` or URL), or `owner` and `repo`.
 - `npm-downloads`: `package` (alias `packageName`), `period` (only `year`).
 - `tech-stack`: `name` (required). `label` defaults to `stack`.
+
+**The `maintenance-complete` card**
+
+A 340 px wide card that says "This software is not abandoned. It is complete." and one sentence about the fixes the project still gets. The generator at neg4n.dev draws it. It floats to the right of the text that follows the region. A float starts at the row it is written on, so Promat writes the card first on the line, wherever its entry stands in the spec.
+
+| Key | Rule |
+| --- | --- |
+| `href` | Required. The page or `#heading` that explains the card: its image says "Click to see what this means". A blank `href` or `#` counts as missing. |
+| `scope` | The last sentence on the card. See below. |
+| `alt` | Defaults to the text on the card. |
+| `baseTheme` | `dark` (default) or `light`. Falls back to the `config` line's value. |
+| `baseUrl` | Default `https://neg4n.dev`, for a self-hosted generator. |
+| `id` | Only used in error messages. |
+
+| `scope` | Sentence |
+| --- | --- |
+| `dependencies` (default) | It only receives security updates for its dependencies. |
+| `first-party` | It only receives fixes for security vulnerabilities found in its own code. |
+| `security` | It only receives security fixes. |
+
+Any other key, such as `style`, `label` or `query.<name>`, drops the card with a warning. To place the card elsewhere, for example beside the title, give it its own `badges` section there.
+
+```md
+<!-- promat:spec:badges complete
+maintenance-complete|scope=first-party|href=#maintenance
+github-license|owner=neg4n|repo=promat
+-->
+<!-- promat:begin:badges complete -->
+<!-- promat:end:badges complete -->
+```
 
 **Example**
 
@@ -379,7 +409,7 @@ bun add bitf
 ## 5. Validation and errors
 
 - Hard failures (the run stops): a spec error in a section, a region without a spec, a region hidden by HTML on the line before a marker, a reserved section type, a badges section that renders no badges, a `contributors`, `install` or `license` section with a missing or invalid key, an unknown key in an `install` section, an `install` section whose `from` file is missing, is not valid JSON, is private or has no valid `name`, a `license` section whose linked file is missing or has no `Copyright` line with its `holder`, or a `script` section that throws, has a syntax error, returns no string, emits a `<!-- promat:` comment, exceeds a limit, or runs in a shallow clone.
-- Soft failures (warning, badge dropped): an unknown badge type, or invalid badge options such as an unsupported `style` or `period`, or a missing required key.
+- Soft failures (warning, badge dropped): an unknown badge type, or invalid badge options such as an unsupported `style` or `period`, or a missing required key. For a `maintenance-complete` card also a missing `href`, an unknown `scope`, or a key it does not take.
 - `spec-lex` errors: an unterminated quote, an invalid escape, or an unexpected character.
 - `spec-parse` errors: a missing `|key=value`, a missing `=`, or unquoted spaces in a value.
 - `spec-script` errors: an empty script, a script over 32 KiB, or a line that starts with a code fence.
@@ -390,4 +420,5 @@ bun add bitf
 - Keep section ids stable; promat pairs spec and region by `<type>:<id>`.
 - Prefer bare values unless you need spaces, `|` or `=`.
 - Put the `config` line first (if you use it), then list badges.
+- A `maintenance-complete` card floats beside what follows its region. Put the region above the introduction, or in its own section above the title.
 - Give example blocks in documentation a unique id.

@@ -63,7 +63,7 @@ npm-downloads|package=@acme/widget|period=year
 
 ## Sections
 
-**Badges.** Shields badges, rendered in order on one line.
+**Badges.** Shields badges on one line, in spec order.
 
 ```text
 config|style=flat-square
@@ -72,6 +72,8 @@ github-license|owner=acme|repo=widget
 npm-downloads|package=@acme/widget|period=year
 tech-stack|name=TypeScript
 ```
+
+`maintenance-complete|scope=first-party|href=#maintenance` adds a card that says the project is complete and links to the page that explains it. It floats right, so Promat writes it first on the line.
 
 **Contributors.** A [contrib.rocks](https://contrib.rocks) avatar grid for the current repository.
 

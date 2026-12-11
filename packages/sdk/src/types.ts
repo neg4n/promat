@@ -4,7 +4,13 @@ import type { DslSectionType, PromatSectionType, ScriptSectionType } from '@prom
 export type RepoName = `${string}/${string}`
 
 /** Badge types promat-action renders (SPEC.md 4.1). A test keeps this equal to the action's list. */
-export const BADGE_TYPES = ['static', 'github-license', 'npm-downloads', 'tech-stack'] as const
+export const BADGE_TYPES = [
+  'static',
+  'github-license',
+  'npm-downloads',
+  'tech-stack',
+  'maintenance-complete',
+] as const
 export type BadgeType = (typeof BADGE_TYPES)[number]
 
 /** Badge styles promat-action renders (SPEC.md 4.1). A test keeps this equal to the action's list. */

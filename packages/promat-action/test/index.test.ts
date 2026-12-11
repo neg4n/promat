@@ -567,6 +567,228 @@ const section = (type: string, spec: string) =>
 const regionOf = (markdown: string) =>
   /-->\n<!-- promat:begin:\S+ main -->\n([\s\S]*)\n<!-- promat:end/.exec(markdown)?.[1]?.trim()
 
+const COMPLETE = 'This software is not abandoned. It is complete.'
+const cardUrl = (theme: 'light' | 'dark', scope: string, base = 'https://neg4n.dev') =>
+  theme === 'light'
+    ? `${base}/badges/v1/complete.svg?color=f5f5f5&labelColor=e5e5e5&logoColor=111111&scope=${scope}`
+    : `${base}/badges/v1/complete.svg?color=111111&labelColor=050505&logoColor=f5f5f5&scope=${scope}`
+const cardHtml = (card: {
+  href: string
+  scope: string
+  alt: string
+  fallback?: 'light' | 'dark'
+}) =>
+  `<a href="${card.href}"><picture>` +
+  `<source media="(prefers-color-scheme: light)" srcset="${cardUrl('light', card.scope)}" />` +
+  `<source media="(prefers-color-scheme: dark)" srcset="${cardUrl('dark', card.scope)}" />` +
+  `<img align="right" width="340" alt="${card.alt}" src="${cardUrl(card.fallback ?? 'dark', card.scope)}" />` +
+  '</picture></a>'
+const staticHtml = (label: string) =>
+  `<a href="#"><picture>` +
+  `<source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/badge/${label}-passing-111111?style=flat&color=f5f5f5&labelColor=e5e5e5&label=${label}&message=passing" />` +
+  `<source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/${label}-passing-111111?style=flat&color=111111&labelColor=050505&label=${label}&message=passing" />` +
+  `<img alt="${label}: passing" src="https://img.shields.io/badge/${label}-passing-111111?style=flat&color=111111&labelColor=050505&label=${label}&message=passing" />` +
+  '</picture></a>'
+const SCOPES = {
+  dependencies: 'It only receives security updates for its dependencies.',
+  'first-party': 'It only receives fixes for security vulnerabilities found in its own code.',
+  security: 'It only receives security fixes.',
+}
+
+describe('maintenance-complete card', () => {
+  it('floats right at 340 px, ahead of the Shields badges written before it', () => {
+    const { html, warnings } = renderBadges(
+      [
+        'static|label=build|message=passing',
+        'maintenance-complete|scope=first-party|href=https://example.com/m',
+      ].join('\n')
+    )
+
+    expect(warnings).toEqual([])
+    expect(html).toBe(
+      [
+        cardHtml({
+          href: 'https://example.com/m',
+          scope: 'first-party',
+          alt: `${COMPLETE} ${SCOPES['first-party']}`,
+        }),
+        staticHtml('build'),
+      ].join(' ')
+    )
+  })
+
+  // 340 is the width the generator draws its v1 card at. A badge package that leaves v1 fails here.
+  it('points at the v1 card that 340 px was measured on', () => {
+    const { html } = renderBadges('maintenance-complete|href=#maintenance')
+
+    expect(html).toContain('https://neg4n.dev/badges/v1/complete.svg?')
+    expect(html).toContain('<img align="right" width="340" ')
+  })
+
+  it('leads the line and keeps the other badges in spec order', () => {
+    const { html } = renderBadges(
+      [
+        'static|label=one|message=passing',
+        'maintenance-complete|href=#maintenance',
+        'static|label=two|message=passing',
+      ].join('\n')
+    )
+
+    expect(html).toBe(
+      [
+        cardHtml({
+          href: '#maintenance',
+          scope: 'dependencies',
+          alt: `${COMPLETE} ${SCOPES.dependencies}`,
+        }),
+        staticHtml('one'),
+        staticHtml('two'),
+      ].join(' ')
+    )
+  })
+
+  it.each(Object.entries(SCOPES))('says the sentence of scope %s', (scope, sentence) => {
+    const { html, warnings } = renderBadges(
+      `maintenance-complete|scope=${scope}|href=https://example.com/m`
+    )
+
+    expect(warnings).toEqual([])
+    expect(html).toBe(
+      cardHtml({ href: 'https://example.com/m', scope, alt: `${COMPLETE} ${sentence}` })
+    )
+  })
+
+  it('renders the same card from badge|type=maintenance-complete', () => {
+    expect(renderBadges('badge|type=maintenance-complete|scope=security|href=#m')).toEqual(
+      renderBadges('maintenance-complete|scope=security|href=#m')
+    )
+  })
+
+  it('takes alt, baseTheme and baseUrl from its own line', () => {
+    const { html, warnings } = renderBadges(
+      'maintenance-complete|href=#m|alt="a \\"b\\" <c>"|baseTheme=light|baseUrl=https://cards.example'
+    )
+
+    expect(warnings).toEqual([])
+    expect(html).toContain('alt="a &quot;b&quot; &lt;c&gt;"')
+    expect(html).toContain(`src="${cardUrl('light', 'dependencies', 'https://cards.example')}"`)
+    expect(html).toContain(`srcset="${cardUrl('dark', 'dependencies', 'https://cards.example')}"`)
+  })
+
+  it('takes only baseTheme from the config line, and its own baseTheme wins', () => {
+    const config =
+      'config|style=for-the-badge|baseTheme=light|baseUrl=https://shields.example|query.cacheSeconds=60|href=https://config.example|alt=Config'
+    const light = renderBadges(
+      [config, 'maintenance-complete|href=#m', 'static|label=a|message=b'].join('\n')
+    )
+    const dark = renderBadges([config, 'maintenance-complete|href=#m|baseTheme=dark'].join('\n'))
+
+    expect(light.warnings).toEqual([])
+    expect(
+      light.html.startsWith(
+        cardHtml({
+          href: '#m',
+          scope: 'dependencies',
+          alt: `${COMPLETE} ${SCOPES.dependencies}`,
+          fallback: 'light',
+        })
+      )
+    ).toBe(true)
+    expect(light.html).toContain(
+      '<a href="https://config.example"><picture><source media="(prefers-color-scheme: light)" srcset="https://shields.example/badge/a-b-111111?style=for-the-badge&'
+    )
+    expect(light.html).toContain('<img alt="Config" src="https://shields.example/')
+    expect(light.html.match(/cacheSeconds=60/g)).toHaveLength(3)
+    expect(dark.html).toBe(
+      cardHtml({ href: '#m', scope: 'dependencies', alt: `${COMPLETE} ${SCOPES.dependencies}` })
+    )
+  })
+
+  it.each([
+    'maintenance-complete|scope=security',
+    'maintenance-complete|href=""',
+    'maintenance-complete|href="  "',
+    'maintenance-complete|href=#',
+    'config|href=https://config.example\nmaintenance-complete|scope=security',
+  ])('drops a card without its own link: %s', specText => {
+    const { html, warnings } = renderBadges(specText)
+    const line = specText.split('\n').length
+
+    expect(warnings).toEqual([
+      `Promat badge error (maintenance-complete) in badges "pinned" at line ${line}: INVALID_INPUT A maintenance-complete card needs \`href\`, the page that explains it: its image says "Click to see what this means".`,
+    ])
+    expect(html).toBe('')
+  })
+
+  it('drops a card with an unknown scope, in the badge package words', () => {
+    const { html, warnings } = renderBadges('maintenance-complete|href=#m|scope=deps|id=card')
+
+    expect(warnings).toEqual([
+      `Promat badge error (maintenance-complete) in badges "pinned" at id "card": INVALID_INPUT Unsupported maintenance-complete scope 'deps'.`,
+    ])
+    expect(html).toBe('')
+  })
+
+  it.each([
+    'style=flat',
+    'label=x',
+    'message=x',
+    'logo=x',
+    'query.x=1',
+    'scop=security',
+  ])('drops a card with a key it does not take: %s', param => {
+    const key = param.split('=')[0]
+    const { html, warnings } = renderBadges(`maintenance-complete|href=#m|${param}`)
+
+    expect(warnings).toEqual([
+      `Promat badge error (maintenance-complete) in badges "pinned" at line 1: INVALID_INPUT A maintenance-complete card does not take \`${key}\`. Its keys are scope, href, alt, baseTheme, baseUrl and id.`,
+    ])
+    expect(html).toBe('')
+  })
+
+  it('keeps the Shields badges of a section whose card is dropped', () => {
+    const { html, warnings } = renderBadges(
+      ['maintenance-complete|scope=security', 'static|label=build|message=passing'].join('\n')
+    )
+
+    expect(warnings).toHaveLength(1)
+    expect(html).toBe(staticHtml('build'))
+  })
+
+  it('stops the run when a dropped card was the only badge', async () => {
+    await expect(
+      generateMarkdown(section('badges', 'maintenance-complete|scope=security'))
+    ).rejects.toThrow('badges section "main" produced no output.')
+  })
+
+  it('survives the serializer unchanged', async () => {
+    const once = await generateMarkdown(
+      section(
+        'badges',
+        'static|label=build|message=passing\nmaintenance-complete|scope=first-party|href=#m'
+      )
+    )
+
+    expect(once).toContain('<img align="right" width="340" ')
+    expect(await generateMarkdown(once)).toBe(once)
+  })
+
+  it('renders the SPEC.md card example without warnings', async () => {
+    const spec = readFileSync(new URL('../../parser/SPEC.md', import.meta.url), 'utf8')
+    const example =
+      /<!-- promat:spec:badges complete[\s\S]*?<!-- promat:end:badges complete -->/.exec(spec)?.[0]
+    const warnings: string[] = []
+
+    const output = await generateMarkdown(example ?? '', {
+      onMessage: message => warnings.push(message),
+    })
+
+    expect(warnings).toEqual([])
+    expect(output).toContain('<img align="right" width="340" ')
+    expect(output.match(/<picture>/g)).toHaveLength(2)
+  })
+})
+
 describe('contributors sections', () => {
   it('inlines a contrib.rocks image for the current repository', async () => {
     const output = await generateMarkdown(section('contributors', 'config|max=24'), {
