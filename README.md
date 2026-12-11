@@ -46,7 +46,7 @@ on:
 jobs:
   promat:
     permissions: { contents: write, pull-requests: write }
-    uses: neg4n/promat/.github/workflows/promat.yml@8b3bc074a74b80dcf518b0844407c58ed5cab109 # v0.3.2
+    uses: neg4n/promat/.github/workflows/promat.yml@60f759d746b7c46de6b7b1b0663f5efa9828ca2e # v0.3.3
 ```
 
 <!-- promat:end:script setup-workflow -->
