@@ -79,7 +79,7 @@ tech-stack|name=TypeScript
 config|max=24|columns=8
 ```
 
-**Install.** One install command per package manager. The first is shown, the others fold into one `<details>` block.
+**Install.** One install command per package manager. The first is shown, the others fold into one `<details>` block; `layout=single` puts them all in one block. `from` takes the package name from a `package.json`, root or nested.
 
 ```text
 config|packages="@acme/widget react"|managers="pnpm npm yarn bun"

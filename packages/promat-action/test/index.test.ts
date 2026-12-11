@@ -13,7 +13,7 @@ import {
   parsePromatSections,
   parseTagRefs,
   renderBadgesMarkdown,
-  renderInstallMarkdown,
+  renderInstallSection,
 } from '@promat/promat-action'
 import { describe, expect, it } from 'vitest'
 
@@ -408,6 +408,21 @@ describe('generateMarkdown', () => {
     ).toBe(sample)
   })
 
+  it('renders the SPEC.md single-layout example unchanged from a package.json', async () => {
+    const spec = readFileSync(new URL('../../parser/SPEC.md', import.meta.url), 'utf8')
+    const installSection = /### 4\.5 `install`[\s\S]*?\n### /.exec(spec)?.[0] ?? ''
+    const example =
+      /<!-- promat:spec:install self[\s\S]*?<!-- promat:end:install self -->/.exec(
+        installSection
+      )?.[0] ?? ''
+    const readLinkedFile = async (filePath: string) =>
+      filePath === 'package.json' ? '{ "name": "bitf" }' : undefined
+
+    expect(example).toContain('layout=single')
+    expect(example).toContain('bun add bitf')
+    expect(await generateMarkdown(example, { readLinkedFile })).toBe(example)
+  })
+
   it('fails when HTML right above the end marker hides the region', async () => {
     const input = [
       '<!-- promat:spec:install deps',
@@ -733,14 +748,17 @@ describe('install sections', () => {
 
   it('writes the bytes the renderer returns', async () => {
     const parsed = parseSpecBlock(d3NoDom, 'install', 'main')
-    const rendered = renderInstallMarkdown({
-      sectionType: 'install',
-      sectionId: 'main',
-      specText: d3NoDom,
-      dynamic: false,
-      entries: parsed.entries,
-      errors: parsed.errors,
-    })
+    const rendered = await renderInstallSection(
+      {
+        sectionType: 'install',
+        sectionId: 'main',
+        specText: d3NoDom,
+        dynamic: false,
+        entries: parsed.entries,
+        errors: parsed.errors,
+      },
+      { year: 2026 }
+    )
 
     const output = await generateMarkdown(section('install', d3NoDom))
 
@@ -748,9 +766,12 @@ describe('install sections', () => {
   })
 
   it.each([
-    ['config|managers=npm', 'needs `packages`, for example `packages="react react-dom"`.'],
-    ['config|packages=""', 'needs `packages`'],
-    ['badge|packages=d3', 'needs `packages`'],
+    [
+      'config|managers=npm',
+      'needs `from` or `packages`, for example `from=package.json` or `packages="react react-dom"`.',
+    ],
+    ['config|packages=""', 'needs `from` or `packages`'],
+    ['badge|packages=d3', 'needs `from` or `packages`'],
     ['config|packages="-D vitest"', 'has an invalid package "-D" in `packages`.'],
     ['config|packages=a,b', 'invalid package "a,b"'],
     ['config|packages=npm:x', 'invalid package "npm:x"'],
@@ -771,8 +792,19 @@ describe('install sections', () => {
     ['config|packages=d3|managers=toString', 'unknown manager "toString"'],
     [
       'config|packages=d3|dev=true',
-      'has an unknown key "dev". Supported keys: packages, managers.',
+      'has an unknown key "dev". Supported keys: from, packages, managers, layout.',
     ],
+    ['config|from=""', 'has an empty `from`. Name a package.json or leave the key out.'],
+    [
+      'config|from=packages/react',
+      'has an invalid `from` "packages/react". End the path with package.json, for example `from=packages/core/package.json`.',
+    ],
+    ['config|from=.', 'has an invalid `from` "."'],
+    ['config|from=packages/react/', 'has an invalid `from` "packages/react/"'],
+    ['config|from=packages/react/my-package.json', 'has an invalid `from`'],
+    ['config|from=packages\\react\\package.json', 'has an invalid `from`'],
+    ['config|packages=d3|layout=tabs', 'has an unknown layout "tabs". Use fold or single.'],
+    ['config|packages=d3|layout=""', 'has an unknown layout "". Use fold or single.'],
   ])('rejects %s', async (spec, message) => {
     await expect(generateMarkdown(section('install', spec))).rejects.toThrow(message)
   })
@@ -781,8 +813,206 @@ describe('install sections', () => {
     await expect(
       generateMarkdown(section('install', 'config|packages=d3|dev=true'))
     ).rejects.toThrow(
-      'Promat action error: install section "main" has an unknown key "dev". Supported keys: packages, managers.'
+      'Promat action error: install section "main" has an unknown key "dev". Supported keys: from, packages, managers, layout.'
     )
+  })
+
+  describe('from a package.json', () => {
+    const readFrom =
+      (files: Readonly<Record<string, string>>) =>
+      async (filePath: string): Promise<string | undefined> =>
+        files[filePath]
+    const bitf = { 'package.json': '{ "name": "bitf", "version": "1.2.3" }\n' }
+    const react = { 'packages/react/package.json': '{ "name": "@acme/bitf-react" }' }
+    const install = (spec: string, files: Readonly<Record<string, string>>) =>
+      generateMarkdown(section('install', spec), { readLinkedFile: readFrom(files) })
+
+    const bitfFold = [
+      '```sh',
+      'npm install bitf',
+      '```',
+      '',
+      '<details>',
+      '<summary>yarn, pnpm, bun</summary>',
+      '',
+      '```sh',
+      'yarn add bitf',
+      '```',
+      '',
+      '```sh',
+      'pnpm add bitf',
+      '```',
+      '',
+      '```sh',
+      'bun add bitf',
+      '```',
+      '',
+      '</details>',
+    ].join('\n')
+    const bitfSingle = [
+      '```sh',
+      'npm install bitf',
+      '# or',
+      'yarn add bitf',
+      '# or',
+      'pnpm add bitf',
+      '# or',
+      'bun add bitf',
+      '```',
+    ].join('\n')
+
+    it.each([
+      ['config|from=package.json|managers="npm yarn pnpm bun"', bitfFold],
+      ['config|from=package.json|managers="npm yarn pnpm bun"|layout=fold', bitfFold],
+      ['config|from=package.json|managers="npm yarn pnpm bun"|layout=single', bitfSingle],
+    ])('prints the name the file holds for %s, the same on a second run', async (spec, region) => {
+      const readLinkedFile = readFrom(bitf)
+
+      const once = await generateMarkdown(section('install', spec), { readLinkedFile })
+
+      expect(regionOf(once)).toBe(region)
+      expect(await generateMarkdown(once, { readLinkedFile })).toBe(once)
+    })
+
+    it('keeps the single layout in a CRLF file', async () => {
+      const readLinkedFile = readFrom(bitf)
+      const input = section(
+        'install',
+        'config|from=package.json|managers="npm yarn pnpm bun"|layout=single'
+      ).replaceAll('\n', '\r\n')
+
+      const once = await generateMarkdown(input, { readLinkedFile })
+
+      expect(once).toContain(bitfSingle.replaceAll('\n', '\r\n'))
+      expect(once.replaceAll('\r\n', '')).not.toContain('\n')
+      expect(await generateMarkdown(once, { readLinkedFile })).toBe(once)
+    })
+
+    it('puts the file name before `packages`, in both layouts', async () => {
+      const spec = 'config|from=packages/react/package.json|packages="bitf react"'
+      const command = '@acme/bitf-react bitf react'
+
+      const fold = await install(spec, react)
+      const single = await install(`${spec}|layout=single`, react)
+
+      expect(regionOf(fold)).toBe(
+        [
+          '```sh',
+          `npm install ${command}`,
+          '```',
+          '',
+          '<details>',
+          '<summary>pnpm, yarn, bun</summary>',
+          '',
+          '```sh',
+          `pnpm add ${command}`,
+          '```',
+          '',
+          '```sh',
+          `yarn add ${command}`,
+          '```',
+          '',
+          '```sh',
+          `bun add ${command}`,
+          '```',
+          '',
+          '</details>',
+        ].join('\n')
+      )
+      expect(regionOf(single)).toBe(
+        [
+          '```sh',
+          `npm install ${command}`,
+          '# or',
+          `pnpm add ${command}`,
+          '# or',
+          `yarn add ${command}`,
+          '# or',
+          `bun add ${command}`,
+          '```',
+        ].join('\n')
+      )
+    })
+
+    it('renders one command the same in both layouts', async () => {
+      const fold = await install('config|from=package.json|managers=pnpm', bitf)
+      const single = await install('config|from=package.json|managers=pnpm|layout=single', bitf)
+
+      expect(regionOf(fold)).toBe('```sh\npnpm add bitf\n```')
+      expect(regionOf(single)).toBe(regionOf(fold))
+    })
+
+    it('passes `from` to the reader as written', async () => {
+      const read: string[] = []
+      const output = await generateMarkdown(
+        section('install', 'config|from=/packages/react/package.json|managers=npm'),
+        {
+          readLinkedFile: async filePath => {
+            read.push(filePath)
+            return react['packages/react/package.json']
+          },
+        }
+      )
+
+      expect(read).toEqual(['/packages/react/package.json'])
+      expect(regionOf(output)).toBe('```sh\nnpm install @acme/bitf-react\n```')
+    })
+
+    it('reads a file that starts with a byte order mark', async () => {
+      const output = await install('config|from=package.json|managers=npm', {
+        'package.json': '\uFEFF{"name":"bitf"}',
+      })
+
+      expect(regionOf(output)).toBe('```sh\nnpm install bitf\n```')
+    })
+
+    it('checks managers before it reads the file', async () => {
+      await expect(install('config|from=package.json|managers=deno', {})).rejects.toThrow(
+        'has an unknown manager "deno"'
+      )
+    })
+
+    it('fails without a file reader', async () => {
+      await expect(
+        generateMarkdown(section('install', 'config|from=package.json'))
+      ).rejects.toThrow(
+        'Promat action error: install section "main" uses `from`, which needs a file reader. Pass `readLinkedFile` to `generateMarkdown`.'
+      )
+    })
+
+    it.each([
+      [{}, 'reads "package.json", which is not a file in the repository.'],
+      [{ 'package.json': '{ "name": "bitf",' }, 'reads "package.json", which is not valid JSON.'],
+      [{ 'package.json': '{}' }, 'reads "package.json", which has no `name`.'],
+      [{ 'package.json': '{ "name": "" }' }, 'reads "package.json", which has no `name`.'],
+      [{ 'package.json': '{ "name": 1 }' }, 'reads "package.json", which has no `name`.'],
+      [{ 'package.json': '["bitf"]' }, 'reads "package.json", which has no `name`.'],
+      [{ 'package.json': 'null' }, 'reads "package.json", which has no `name`.'],
+      [
+        { 'package.json': '{ "name": "My Pkg" }' },
+        'reads "package.json", whose name "My Pkg" is not a package name Promat can print.',
+      ],
+      [
+        { 'package.json': '{ "name": "a@1" }' },
+        'reads "package.json", whose name "a@1" is not a package name Promat can print.',
+      ],
+      [
+        { 'package.json': '{ "name": "bitf", "private": true }' },
+        'reads "package.json", which is private, so "bitf" cannot be installed from a registry. List it in `packages` if it is published another way.',
+      ],
+    ])('rejects the file %j', async (files, message) => {
+      await expect(install('config|from=package.json', files)).rejects.toThrow(
+        `Promat action error: install section "main" ${message}`
+      )
+    })
+
+    it('accepts a scoped name and a package that is not private', async () => {
+      const output = await install('config|from=package.json|managers=npm', {
+        'package.json': '{ "name": "@acme/core", "private": false }',
+      })
+
+      expect(regionOf(output)).toBe('```sh\nnpm install @acme/core\n```')
+    })
   })
 })
 

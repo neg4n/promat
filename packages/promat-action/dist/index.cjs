@@ -199733,19 +199733,19 @@ const MANAGER_COMMANDS = {
 };
 const isManager = (value) => Object.hasOwn(MANAGER_COMMANDS, value);
 const DEFAULT_MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'];
-const INSTALL_KEYS = ['packages', 'managers'];
+const INSTALL_KEYS = ['from', 'packages', 'managers', 'layout'];
+const LAYOUTS = ['fold', 'single'];
+const isLayout = (value) => LAYOUTS.some(layout => layout === value);
 const PACKAGE_PATTERN = /^(?:@[A-Za-z0-9][\w.-]*\/)?[A-Za-z0-9][\w.-]*(?:@[\w.+-]+)?$/;
+const PACKAGE_NAME_PATTERN = /^(?:@[A-Za-z0-9][\w.-]*\/)?[A-Za-z0-9][\w.-]*$/;
 const words = (value) => value.split(/\s+/).filter(Boolean);
 const parsePackages = (value) => {
-    const [first, ...rest] = words(value);
-    if (first === undefined) {
-        throw new SectionRenderError('needs `packages`, for example `packages="react react-dom"`.');
-    }
-    const invalid = [first, ...rest].find(name => !PACKAGE_PATTERN.test(name));
+    const packages = words(value);
+    const invalid = packages.find(name => !PACKAGE_PATTERN.test(name));
     if (invalid !== undefined) {
         throw new SectionRenderError(`has an invalid package "${invalid}" in \`packages\`. Use names such as \`d3\`, \`@types/d3\` or \`d3@7\`, separated by spaces.`);
     }
-    return [first, ...rest];
+    return packages;
 };
 const parseManagers = (value) => {
     const names = words(value);
@@ -199765,31 +199765,121 @@ const parseManagers = (value) => {
     }
     return [first, ...rest];
 };
-const parseInstallPlan = (params) => {
+const parseFrom = (from) => {
+    if (from === '') {
+        throw new SectionRenderError('has an empty `from`. Name a package.json or leave the key out.');
+    }
+    if (from.split('/').at(-1) !== 'package.json') {
+        throw new SectionRenderError(`has an invalid \`from\` "${from}". End the path with package.json, for example \`from=packages/core/package.json\`.`);
+    }
+    return from;
+};
+const parseSource = (params) => {
+    const from = params['from'];
+    const path = from === undefined ? undefined : parseFrom(from);
+    const [first, ...rest] = parsePackages(params['packages'] ?? '');
+    if (path !== undefined) {
+        return { kind: 'manifest', from: path, extras: first === undefined ? [] : [first, ...rest] };
+    }
+    if (first === undefined) {
+        throw new SectionRenderError('needs `from` or `packages`, for example `from=package.json` or `packages="react react-dom"`.');
+    }
+    return { kind: 'listed', packages: [first, ...rest] };
+};
+const parseLayout = (value) => {
+    if (value === undefined) {
+        return 'fold';
+    }
+    if (!isLayout(value)) {
+        throw new SectionRenderError(`has an unknown layout "${value}". Use fold or single.`);
+    }
+    return value;
+};
+const parseInstallSpec = (params) => {
     const unknown = Object.keys(params).find(key => !INSTALL_KEYS.includes(key));
     if (unknown !== undefined) {
         throw new SectionRenderError(`has an unknown key "${unknown}". Supported keys: ${INSTALL_KEYS.join(', ')}.`);
     }
+    const source = parseSource(params);
     const managers = params['managers'];
     return {
-        packages: parsePackages(params['packages'] ?? ''),
+        source,
         managers: managers === undefined ? DEFAULT_MANAGERS : parseManagers(managers),
+        layout: parseLayout(params['layout']),
     };
 };
-const shellBlock = (command) => ['```sh', command, '```'].join('\n');
-const renderInstallMarkdown = (spec) => {
-    const { packages, managers } = parseInstallPlan(configParams(spec));
-    const [first, ...rest] = managers;
-    const block = (manager) => shellBlock(`${MANAGER_COMMANDS[manager]} ${packages.join(' ')}`);
-    if (rest.length === 0) {
-        return block(first);
+const readPackageName = (text, from) => {
+    let manifest;
+    try {
+        manifest = JSON.parse(text.replace(/^\uFEFF/, ''));
     }
-    return [
-        block(first),
-        `<details>\n<summary>${rest.join(', ')}</summary>`,
-        ...rest.map(block),
-        '</details>',
-    ].join('\n\n');
+    catch {
+        throw new SectionRenderError(`reads "${from}", which is not valid JSON.`);
+    }
+    if (typeof manifest !== 'object' ||
+        manifest === null ||
+        Array.isArray(manifest) ||
+        !('name' in manifest) ||
+        typeof manifest.name !== 'string' ||
+        manifest.name === '') {
+        throw new SectionRenderError(`reads "${from}", which has no \`name\`.`);
+    }
+    const { name } = manifest;
+    if (!PACKAGE_NAME_PATTERN.test(name)) {
+        throw new SectionRenderError(`reads "${from}", whose name "${name}" is not a package name Promat can print.`);
+    }
+    if ('private' in manifest && manifest.private === true) {
+        throw new SectionRenderError(`reads "${from}", which is private, so "${name}" cannot be installed from a registry. List it in \`packages\` if it is published another way.`);
+    }
+    return name;
+};
+const resolvePackages = async (source, environment) => {
+    switch (source.kind) {
+        case 'listed':
+            return source.packages;
+        case 'manifest': {
+            if (environment.readLinkedFile === undefined) {
+                throw new SectionRenderError('uses `from`, which needs a file reader. Pass `readLinkedFile` to `generateMarkdown`.');
+            }
+            const text = await environment.readLinkedFile(source.from);
+            if (text === undefined) {
+                throw new SectionRenderError(`reads "${source.from}", which is not a file in the repository.`);
+            }
+            return [readPackageName(text, source.from), ...source.extras];
+        }
+        default: {
+            const _exhaustive = source;
+            return _exhaustive;
+        }
+    }
+};
+const shellBlock = (lines) => ['```sh', ...lines, '```'].join('\n');
+const formatInstall = ({ packages, managers, layout }) => {
+    const command = (manager) => `${MANAGER_COMMANDS[manager]} ${packages.join(' ')}`;
+    const [first, ...rest] = managers;
+    switch (layout) {
+        case 'fold':
+            if (rest.length === 0) {
+                return shellBlock([command(first)]);
+            }
+            return [
+                shellBlock([command(first)]),
+                `<details>\n<summary>${rest.join(', ')}</summary>`,
+                ...rest.map(manager => shellBlock([command(manager)])),
+                '</details>',
+            ].join('\n\n');
+        case 'single':
+            return shellBlock([command(first), ...rest.flatMap(manager => ['# or', command(manager)])]);
+        default: {
+            const _exhaustive = layout;
+            return _exhaustive;
+        }
+    }
+};
+const renderInstallSection = async (spec, environment) => {
+    const { source, managers, layout } = parseInstallSpec(configParams(spec));
+    const packages = await resolvePackages(source, environment);
+    return formatInstall({ packages, managers, layout });
 };
 
 const toScriptContextV1 = (snapshot, environment) => ({
@@ -200202,7 +200292,7 @@ const renderSectionBody = async (spec, environment, reportMessage) => {
                     case 'contributors':
                         return renderContributorsMarkdown(spec, environment);
                     case 'install':
-                        return renderInstallMarkdown(spec);
+                        return await renderInstallSection(spec, environment);
                     case 'license':
                         return await renderLicenseSection(spec, environment);
                     case 'script':
@@ -200501,7 +200591,7 @@ exports.parseTagRefs = parseTagRefs;
 exports.readGitSnapshot = readGitSnapshot;
 exports.renderBadgesMarkdown = renderBadgesMarkdown;
 exports.renderContributorsMarkdown = renderContributorsMarkdown;
-exports.renderInstallMarkdown = renderInstallMarkdown;
+exports.renderInstallSection = renderInstallSection;
 exports.renderLicenseMarkdown = renderLicenseMarkdown;
 exports.run = run;
 exports.toScriptContextV1 = toScriptContextV1;
