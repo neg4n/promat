@@ -161367,13 +161367,6 @@ function buildTechStackBadge(options) {
 		...options.themePresets === void 0 ? {} : { themePresets: options.themePresets }
 	});
 }
-// src/variants/available-variants-map.ts
-const availableVariantsMap = {
-	"github-license": buildGithubLicenseBadge,
-	"npm-downloads": buildNpmDownloadsBadge,
-	static: buildStaticBadge,
-	"tech-stack": buildTechStackBadge
-};
 // src/schemas.ts
 const VENDOR = "@igorklepacki/github-badges";
 function expected$1(type, value, path) {
@@ -199957,7 +199950,6 @@ const MANIFEST_VERSION = 3;
 const MAX_RECORDED_HASHES = 20;
 const DEFAULT_README = 'README.md';
 const DEFAULT_COMMIT_MESSAGE = 'chore: refresh promat-managed content [skip ci]';
-const BADGE_VARIANTS = new Set(Object.keys(availableVariantsMap));
 const noop = () => undefined;
 const promatError = (message) => new Error(`Promat action error: ${message}`);
 const once = (load) => {
@@ -199971,7 +199963,7 @@ const hashContent = (value) => {
     return crypto$1.createHash('sha256').update(value).digest('hex');
 };
 const isBadgeVariant = (value) => {
-    return value !== undefined && BADGE_VARIANTS.has(value);
+    return value !== undefined && Object.hasOwn(BADGE_RENDERERS, value);
 };
 const transformBadgeParams = (params) => {
     const extraQuery = {};
@@ -200032,54 +200024,33 @@ const reportBadgeError = (error, variant, entry, sectionId, reportMessage) => {
 const omitNil = (value) => {
     return Object.fromEntries(Object.entries(value).filter(([, entryValue]) => entryValue != null));
 };
-const buildBadgeAsset = (variant, entry, commonOptions, sectionId, reportMessage) => {
-    const params = entry.params;
-    const context = {
-        rowId: params['id'] ?? entry.line,
-        details: {
-            sectionId,
-            entryKind: entry.kind,
-        },
+const fallbackTheme = (baseTheme) => baseTheme === 'light' ? 'light' : 'dark';
+const shields = (build) => ({ params, config, context }) => {
+    const configOptions = transformBadgeParams(config);
+    const ownOptions = transformBadgeParams(params);
+    const options = Object.keys(configOptions).length > 0
+        ? mergeBadgeOptions(configOptions, ownOptions)
+        : ownOptions;
+    return {
+        badge: build(params, omitNil(options), context),
+        baseTheme: fallbackTheme(options.baseTheme),
     };
-    const cleanOptions = omitNil(commonOptions);
-    const builders = {
-        'github-license': () => buildGithubLicenseBadge({
-            repository: params['repository'] ??
-                (params['owner'] && params['repo'] ? `${params['owner']}/${params['repo']}` : ''),
-            ...cleanOptions,
-            context,
-        }),
-        'npm-downloads': () => buildNpmDownloadsBadge({
-            packageName: params['packageName'] ?? params['package'] ?? '',
-            ...(params['period'] ? { period: params['period'] } : {}),
-            ...cleanOptions,
-            context,
-        }),
-        static: () => {
-            const { label, ...rest } = cleanOptions;
-            return buildStaticBadge({
-                label: typeof label === 'string' ? label : '',
-                ...rest,
-                context,
-            });
-        },
-        'tech-stack': () => {
-            const name = params['name'] ?? '';
-            return buildTechStackBadge({
-                name,
-                ...cleanOptions,
-                context,
-            });
-        },
-    };
-    try {
-        const builder = builders[variant];
-        return builder ? builder() : undefined;
-    }
-    catch (error) {
-        reportBadgeError(error, variant, entry, sectionId, reportMessage);
-        return undefined;
-    }
+};
+const BADGE_RENDERERS = {
+    'github-license': shields((params, options, context) => buildGithubLicenseBadge({
+        repository: params['repository'] ??
+            (params['owner'] && params['repo'] ? `${params['owner']}/${params['repo']}` : ''),
+        ...options,
+        context,
+    })),
+    'npm-downloads': shields((params, options, context) => buildNpmDownloadsBadge({
+        packageName: params['packageName'] ?? params['package'] ?? '',
+        ...(params['period'] ? { period: params['period'] } : {}),
+        ...options,
+        context,
+    })),
+    static: shields((_params, { label, ...rest }, context) => buildStaticBadge({ label: typeof label === 'string' ? label : '', ...rest, context })),
+    'tech-stack': shields((params, options, context) => buildTechStackBadge({ name: params['name'] ?? '', ...options, context })),
 };
 const escapeText = (value) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const escapeUrl = (value) => value.replace(/"/g, '%22').replace(/</g, '%3C').replace(/>/g, '%3E');
@@ -200091,9 +200062,7 @@ const renderThemedBadges = (badges) => renderAssets(badges.map(({ badge, baseThe
     baseTheme,
 })), { singleLineOutput: true });
 const renderBadgesMarkdown = (spec, reportMessage = noop) => {
-    const configEntry = spec.entries.find(entry => entry.kind === 'config');
-    const configOptions = configEntry ? transformBadgeParams(configEntry.params) : {};
-    const hasConfigOptions = Object.keys(configOptions).length > 0;
+    const config = spec.entries.find(entry => entry.kind === 'config')?.params ?? {};
     const badges = spec.entries.flatMap(entry => {
         if (entry.kind === 'config') {
             return [];
@@ -200108,13 +200077,17 @@ const renderBadgesMarkdown = (spec, reportMessage = noop) => {
             reportMessage(`Promat badges "${spec.sectionId}" entry on line ${entry.line} uses unsupported badge type ${requestedType}.`);
             return [];
         }
-        const entryOptions = transformBadgeParams(entry.params);
-        const mergedOptions = hasConfigOptions
-            ? mergeBadgeOptions(configOptions, entryOptions)
-            : entryOptions;
-        const badge = buildBadgeAsset(variant, entry, mergedOptions, spec.sectionId, reportMessage);
-        const baseTheme = mergedOptions.baseTheme === 'light' ? 'light' : 'dark';
-        return badge ? [{ badge, baseTheme }] : [];
+        const context = {
+            rowId: entry.params['id'] ?? entry.line,
+            details: { sectionId: spec.sectionId, entryKind: entry.kind },
+        };
+        try {
+            return [BADGE_RENDERERS[variant]({ params: entry.params, config, context })];
+        }
+        catch (error) {
+            reportBadgeError(error, variant, entry, spec.sectionId, reportMessage);
+            return [];
+        }
     });
     return badges.length > 0 ? renderThemedBadges(badges) : '';
 };
