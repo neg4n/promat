@@ -459,6 +459,101 @@ describe('generateMarkdown', () => {
   })
 })
 
+const renderBadges = (specText: string) => {
+  const parsed = parseSpecBlock(specText, 'badges', 'pinned')
+  const warnings: string[] = []
+  const html = renderBadgesMarkdown(
+    {
+      sectionType: 'badges',
+      sectionId: 'pinned',
+      specText,
+      dynamic: false,
+      entries: parsed.entries,
+      errors: parsed.errors,
+    },
+    message => warnings.push(message)
+  )
+  return { html, warnings, errors: parsed.errors }
+}
+
+// Exact bytes: a different byte in a Shields badge opens an update PR in every README that uses it.
+describe('badges output', () => {
+  it('renders config, every Shields type, a badge|type= entry and an entry override', () => {
+    const { html, warnings, errors } = renderBadges(
+      [
+        'config|style=for-the-badge|baseTheme=light|query.cacheSeconds=3600',
+        'static|label=build|message=passing|logo=github|href=https://example.com/ci',
+        'github-license|owner=acme|repo=widget',
+        'npm-downloads|package=widget|period=year',
+        'tech-stack|name=typescript',
+        'badge|type=static|label=docs|message=latest|style=flat|baseTheme=dark|alt="Docs badge"',
+      ].join('\n')
+    )
+
+    expect(errors).toEqual([])
+    expect(warnings).toEqual([])
+    expect(html).toBe(
+      [
+        '<a href="https://example.com/ci"><picture><source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/badge/build-passing-111111?style=for-the-badge&color=f5f5f5&labelColor=e5e5e5&label=build&message=passing&logo=github&logoColor=111111&cacheSeconds=3600" /><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/build-passing-111111?style=for-the-badge&color=111111&labelColor=050505&label=build&message=passing&logo=github&logoColor=f5f5f5&cacheSeconds=3600" /><img alt="build: passing" src="https://img.shields.io/badge/build-passing-111111?style=for-the-badge&color=f5f5f5&labelColor=e5e5e5&label=build&message=passing&logo=github&logoColor=111111&cacheSeconds=3600" /></picture></a>',
+        '<a href="https://github.com/acme/widget/blob/HEAD/LICENSE"><picture><source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/github/license/acme/widget?style=for-the-badge&color=f5f5f5&labelColor=e5e5e5&label=license&logo=github&logoColor=111111&cacheSeconds=3600" /><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/acme/widget?style=for-the-badge&color=111111&labelColor=050505&label=license&logo=github&logoColor=f5f5f5&cacheSeconds=3600" /><img alt="License information for acme/widget" src="https://img.shields.io/github/license/acme/widget?style=for-the-badge&color=f5f5f5&labelColor=e5e5e5&label=license&logo=github&logoColor=111111&cacheSeconds=3600" /></picture></a>',
+        '<a href="https://www.npmjs.com/package/widget"><picture><source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/npm/dy/widget?style=for-the-badge&color=f5f5f5&labelColor=e5e5e5&cacheSeconds=3600" /><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/npm/dy/widget?style=for-the-badge&color=111111&labelColor=050505&cacheSeconds=3600" /><img alt="Yearly npm downloads for the widget library" src="https://img.shields.io/npm/dy/widget?style=for-the-badge&color=f5f5f5&labelColor=e5e5e5&cacheSeconds=3600" /></picture></a>',
+        '<a href="https://www.google.com/search?q=typescript%20docs"><picture><source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/badge/stack-typescript-111111?style=for-the-badge&color=f5f5f5&labelColor=e5e5e5&label=stack&message=typescript&cacheSeconds=3600" /><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/stack-typescript-111111?style=for-the-badge&color=111111&labelColor=050505&label=stack&message=typescript&cacheSeconds=3600" /><img alt="typescript in the tech stack" src="https://img.shields.io/badge/stack-typescript-111111?style=for-the-badge&color=f5f5f5&labelColor=e5e5e5&label=stack&message=typescript&cacheSeconds=3600" /></picture></a>',
+        '<a href="#"><picture><source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/badge/docs-latest-111111?style=flat&color=f5f5f5&labelColor=e5e5e5&label=docs&message=latest&cacheSeconds=3600" /><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/docs-latest-111111?style=flat&color=111111&labelColor=050505&label=docs&message=latest&cacheSeconds=3600" /><img alt="Docs badge" src="https://img.shields.io/badge/docs-latest-111111?style=flat&color=111111&labelColor=050505&label=docs&message=latest&cacheSeconds=3600" /></picture></a>',
+      ].join(' ')
+    )
+  })
+
+  it.each([
+    [
+      'static|message=x',
+      'Promat badge error (static) in badges "pinned" at line 1: INVALID_INPUT A static badge requires a non-empty label.',
+    ],
+    [
+      'npm-downloads|package=widget|period=fortnight',
+      'Promat badge error (npm-downloads) in badges "pinned" at line 1: UNSUPPORTED_VARIANT Unsupported npm downloads period \'fortnight\'.',
+    ],
+    [
+      'static|label=a|message=b|style=wavy',
+      'Promat badge error (static) in badges "pinned" at line 1: INVALID_INPUT Unsupported badge style \'wavy\'.',
+    ],
+    [
+      'static|label=a|message=b|baseTheme=neon',
+      'Promat badge error (static) in badges "pinned" at line 1: CONFIGURATION_ERROR Unknown theme \'neon\' requested.',
+    ],
+    [
+      'tech-stack|logo=x',
+      'Promat badge error (tech-stack) in badges "pinned" at line 1: INVALID_INPUT Each tech stack badge requires a technology name.',
+    ],
+    [
+      'github-license|label=x',
+      'Promat badge error (github-license) in badges "pinned" at line 1: INVALID_INPUT A repository identifier is required to build a GitHub license badge.',
+    ],
+    [
+      'shiny|label=x',
+      'Promat badges "pinned" entry on line 1 uses unsupported badge type "shiny".',
+    ],
+    [
+      'badge|label=x',
+      'Promat badges "pinned" entry on line 1 uses unsupported badge type a missing badge type.',
+    ],
+  ])('drops %s with one warning', (specText, warning) => {
+    const { html, warnings } = renderBadges(specText)
+
+    expect(warnings).toEqual([warning])
+    expect(html).toBe('')
+  })
+
+  it('regenerates the root README badges region as the bytes already in the file', async () => {
+    const readme = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8')
+    const region = /<!-- promat:spec:badges top[\s\S]*?<!-- promat:end:badges top -->/.exec(
+      readme
+    )?.[0]
+
+    expect(region).toContain('<picture>')
+    expect(await generateMarkdown(region ?? '')).toBe(region)
+  })
+})
+
 const section = (type: string, spec: string) =>
   [
     `<!-- promat:spec:${type} main`,
