@@ -283,7 +283,7 @@ Each tag is `{ name, sha, date, version }`: `sha` is the commit the tag points a
 
 ### 4.5 `install`
 
-Renders the install command for each package manager from one package list. GitHub Markdown has no tabs, so the first manager's command is shown and the others sit in one collapsed `<details>` block. Each command is its own code block, so each has its own copy button on GitHub:
+Renders the install command for each package manager from one package list, which can start with the name in a `package.json`. GitHub Markdown has no tabs, so by default the first manager's command is shown and the others sit in one collapsed `<details>` block. Each command is its own code block, so each has its own copy button on GitHub:
 
 ````md
 ```sh
@@ -316,8 +316,10 @@ With one manager the region is a single code block. Keep your `## Install` headi
 
 **Keys**
 
-- `packages` (required): what to install, separated by spaces, in the order to print. Quote the value when it lists more than one package.
+- `from`: the path to a `package.json` in the repository. Its `name` is the first package in every command, so a rename reaches the README on the next run. The path must end in `package.json` and resolves as `href` does in §4.3: relative to the README, or to the repository root when it starts with `/`.
+- `packages`: more packages, separated by spaces, printed after the `from` package in the order written. Required when `from` is absent. Quote the value when it lists more than one package.
 - `managers` (default `"npm pnpm yarn bun"`): the package managers to show, separated by spaces, in order. The first one is the visible command.
+- `layout` (default `fold`): `fold` shows the first manager and folds the rest, as above. `single` prints every command in one code block with `# or` lines between them. GitHub's copy button then copies the whole block, and pasted into a shell it runs every command, one package manager after another, which can leave several lockfiles. `fold` gives each command its own copy button.
 
 Any other key fails the run, unlike §3.4, so a key written today cannot change the output when a later version adds it.
 
@@ -330,9 +332,9 @@ Any other key fails the run, unlike §3.4, so a key written today cannot change 
 
 Each package is a name, optionally scoped, optionally followed by `@` and an exact version or a tag: `d3`, `@types/d3`, `d3@7.9.0`, `typescript@next`. Flags (`-D`), ranges (`d3@^7`, `x@>=1`) and protocols (`npm:x`, `file:../x`, `git+https://...`) are rejected for now, because a shell would interpret some of them. Later versions may allow ranges and protocols.
 
-Every command installs regular dependencies. The section renders from the spec alone and does not read `package.json`.
+Every command installs regular dependencies. `from` reads only `name`, so no version is printed. `promat-action` fails the run when the `from` file is missing, is outside the repository, is not valid JSON, has no valid `name`, or has `"private": true`. npm refuses to publish a private package, so name a package published another way in `packages` instead.
 
-**Example**
+**Examples**
 
 ```md
 <!-- promat:spec:install deps
@@ -341,6 +343,27 @@ config|packages="d3-no-dom d3 linkedom"|managers="pnpm npm yarn bun"
 <!-- promat:begin:install deps -->
 <!-- promat:end:install deps -->
 ```
+
+In a repository whose root `package.json` is named `bitf`, the root README renders:
+
+````md
+<!-- promat:spec:install self
+config|from=package.json|managers="npm yarn pnpm bun"|layout=single
+-->
+<!-- promat:begin:install self -->
+
+```sh
+npm install bitf
+# or
+yarn add bitf
+# or
+pnpm add bitf
+# or
+bun add bitf
+```
+
+<!-- promat:end:install self -->
+````
 
 ### 4.6 Reserved section types
 
@@ -355,7 +378,7 @@ config|packages="d3-no-dom d3 linkedom"|managers="pnpm npm yarn bun"
 
 ## 5. Validation and errors
 
-- Hard failures (the run stops): a spec error in a section, a region without a spec, a region hidden by HTML on the line before a marker, a reserved section type, a badges section that renders no badges, a `contributors`, `install` or `license` section with a missing or invalid key, an unknown key in an `install` section, a `license` section whose linked file is missing or has no `Copyright` line with its `holder`, or a `script` section that throws, has a syntax error, returns no string, emits a `<!-- promat:` comment, exceeds a limit, or runs in a shallow clone.
+- Hard failures (the run stops): a spec error in a section, a region without a spec, a region hidden by HTML on the line before a marker, a reserved section type, a badges section that renders no badges, a `contributors`, `install` or `license` section with a missing or invalid key, an unknown key in an `install` section, an `install` section whose `from` file is missing, is not valid JSON, is private or has no valid `name`, a `license` section whose linked file is missing or has no `Copyright` line with its `holder`, or a `script` section that throws, has a syntax error, returns no string, emits a `<!-- promat:` comment, exceeds a limit, or runs in a shallow clone.
 - Soft failures (warning, badge dropped): an unknown badge type, or invalid badge options such as an unsupported `style` or `period`, or a missing required key.
 - `spec-lex` errors: an unterminated quote, an invalid escape, or an unexpected character.
 - `spec-parse` errors: a missing `|key=value`, a missing `=`, or unquoted spaces in a value.

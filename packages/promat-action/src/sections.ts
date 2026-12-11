@@ -11,8 +11,10 @@ export type RenderEnvironment = Readonly<{
   /** Git data for script sections. Called only when a script section is rendered. */
   readGit?: () => Promise<GitSnapshot>
   /**
-   * Reads a file a link in this README points at, given its local path.
-   * `undefined` when it is not a file in the repository. Without it, `license` sections skip the holder check.
+   * Reads a repository file a spec names, by a link (`license`'s `href`) or a path (`install`'s
+   * `from`): relative to this README's directory, or to the repository root when it starts with `/`.
+   * `undefined` when it is not a file in the repository. Without it, `license` sections skip the
+   * holder check and `install` sections with `from` fail.
    */
   readLinkedFile?: (localPath: string) => Promise<string | undefined>
 }>
@@ -176,7 +178,13 @@ type NonEmpty<T> = readonly [T, ...T[]]
 /** Fixed: a manager added to MANAGER_COMMANDS later must not change what existing specs render. */
 const DEFAULT_MANAGERS: NonEmpty<Manager> = ['npm', 'pnpm', 'yarn', 'bun']
 
-const INSTALL_KEYS: ReadonlyArray<string> = ['packages', 'managers']
+const INSTALL_KEYS: ReadonlyArray<string> = ['from', 'packages', 'managers', 'layout']
+
+const LAYOUTS = ['fold', 'single'] as const
+
+type Layout = (typeof LAYOUTS)[number]
+
+const isLayout = (value: string): value is Layout => LAYOUTS.some(layout => layout === value)
 
 /**
  * A package name, optionally scoped, optionally with `@` and an exact version or a tag.
@@ -184,27 +192,36 @@ const INSTALL_KEYS: ReadonlyArray<string> = ['packages', 'managers']
  */
 const PACKAGE_PATTERN = /^(?:@[A-Za-z0-9][\w.-]*\/)?[A-Za-z0-9][\w.-]*(?:@[\w.+-]+)?$/
 
-/** The spec after validation. Rendering never reads raw params. */
+/** PACKAGE_PATTERN without `@version`: what a package.json `name` may be. */
+const PACKAGE_NAME_PATTERN = /^(?:@[A-Za-z0-9][\w.-]*\/)?[A-Za-z0-9][\w.-]*$/
+
+/** Where the package list comes from. */
+type InstallSource =
+  | Readonly<{ kind: 'listed'; packages: NonEmpty<string> }>
+  | Readonly<{ kind: 'manifest'; from: string; extras: ReadonlyArray<string> }>
+
+/** The spec after validation, before any file is read. */
+type InstallSpec = Readonly<{ source: InstallSource; managers: NonEmpty<Manager>; layout: Layout }>
+
+/** What formatting reads. Formatting never sees params or paths. */
 type InstallPlan = Readonly<{
   packages: NonEmpty<string>
   /** The first manager is the visible command. */
   managers: NonEmpty<Manager>
+  layout: Layout
 }>
 
 const words = (value: string): ReadonlyArray<string> => value.split(/\s+/).filter(Boolean)
 
-const parsePackages = (value: string): NonEmpty<string> => {
-  const [first, ...rest] = words(value)
-  if (first === undefined) {
-    throw new SectionRenderError('needs `packages`, for example `packages="react react-dom"`.')
-  }
-  const invalid = [first, ...rest].find(name => !PACKAGE_PATTERN.test(name))
+const parsePackages = (value: string): ReadonlyArray<string> => {
+  const packages = words(value)
+  const invalid = packages.find(name => !PACKAGE_PATTERN.test(name))
   if (invalid !== undefined) {
     throw new SectionRenderError(
       `has an invalid package "${invalid}" in \`packages\`. Use names such as \`d3\`, \`@types/d3\` or \`d3@7\`, separated by spaces.`
     )
   }
-  return [first, ...rest]
+  return packages
 }
 
 const parseManagers = (value: string): NonEmpty<Manager> => {
@@ -228,41 +245,159 @@ const parseManagers = (value: string): NonEmpty<Manager> => {
   return [first, ...rest]
 }
 
+/** `from` must name the file. Split on `/` only, so a backslash path is rejected on every platform. */
+const parseFrom = (from: string): string => {
+  if (from === '') {
+    throw new SectionRenderError('has an empty `from`. Name a package.json or leave the key out.')
+  }
+  if (from.split('/').at(-1) !== 'package.json') {
+    throw new SectionRenderError(
+      `has an invalid \`from\` "${from}". End the path with package.json, for example \`from=packages/core/package.json\`.`
+    )
+  }
+  return from
+}
+
+const parseSource = (params: Params): InstallSource => {
+  const from = params['from']
+  const path = from === undefined ? undefined : parseFrom(from)
+  const [first, ...rest] = parsePackages(params['packages'] ?? '')
+  if (path !== undefined) {
+    return { kind: 'manifest', from: path, extras: first === undefined ? [] : [first, ...rest] }
+  }
+  if (first === undefined) {
+    throw new SectionRenderError(
+      'needs `from` or `packages`, for example `from=package.json` or `packages="react react-dom"`.'
+    )
+  }
+  return { kind: 'listed', packages: [first, ...rest] }
+}
+
+const parseLayout = (value: string | undefined): Layout => {
+  if (value === undefined) {
+    return 'fold'
+  }
+  if (!isLayout(value)) {
+    throw new SectionRenderError(`has an unknown layout "${value}". Use fold or single.`)
+  }
+  return value
+}
+
 /** Unlike other sections, `install` rejects unknown keys, so a key written before it ships cannot change output later. */
-const parseInstallPlan = (params: Params): InstallPlan => {
+const parseInstallSpec = (params: Params): InstallSpec => {
   const unknown = Object.keys(params).find(key => !INSTALL_KEYS.includes(key))
   if (unknown !== undefined) {
     throw new SectionRenderError(
       `has an unknown key "${unknown}". Supported keys: ${INSTALL_KEYS.join(', ')}.`
     )
   }
+  const source = parseSource(params)
   const managers = params['managers']
   return {
-    packages: parsePackages(params['packages'] ?? ''),
+    source,
     managers: managers === undefined ? DEFAULT_MANAGERS : parseManagers(managers),
+    layout: parseLayout(params['layout']),
+  }
+}
+
+/** Reads `name` from package.json text. npm accepts a leading byte order mark, so Promat does too. */
+const readPackageName = (text: string, from: string): string => {
+  let manifest: unknown
+  try {
+    manifest = JSON.parse(text.replace(/^\uFEFF/, ''))
+  } catch {
+    throw new SectionRenderError(`reads "${from}", which is not valid JSON.`)
+  }
+  if (
+    typeof manifest !== 'object' ||
+    manifest === null ||
+    Array.isArray(manifest) ||
+    !('name' in manifest) ||
+    typeof manifest.name !== 'string' ||
+    manifest.name === ''
+  ) {
+    throw new SectionRenderError(`reads "${from}", which has no \`name\`.`)
+  }
+  const { name } = manifest
+  if (!PACKAGE_NAME_PATTERN.test(name)) {
+    throw new SectionRenderError(
+      `reads "${from}", whose name "${name}" is not a package name Promat can print.`
+    )
+  }
+  // npm refuses to publish a private package, so its install command cannot work.
+  if ('private' in manifest && manifest.private === true) {
+    throw new SectionRenderError(
+      `reads "${from}", which is private, so "${name}" cannot be installed from a registry. List it in \`packages\` if it is published another way.`
+    )
+  }
+  return name
+}
+
+const resolvePackages = async (
+  source: InstallSource,
+  environment: RenderEnvironment
+): Promise<NonEmpty<string>> => {
+  switch (source.kind) {
+    case 'listed':
+      return source.packages
+    case 'manifest': {
+      if (environment.readLinkedFile === undefined) {
+        throw new SectionRenderError(
+          'uses `from`, which needs a file reader. Pass `readLinkedFile` to `generateMarkdown`.'
+        )
+      }
+      const text = await environment.readLinkedFile(source.from)
+      if (text === undefined) {
+        throw new SectionRenderError(
+          `reads "${source.from}", which is not a file in the repository.`
+        )
+      }
+      return [readPackageName(text, source.from), ...source.extras]
+    }
+    default: {
+      const _exhaustive: never = source
+      return _exhaustive
+    }
   }
 }
 
 /** Validated packages hold no backticks, so a three-backtick fence always holds the command. */
-const shellBlock = (command: string): string => ['```sh', command, '```'].join('\n')
+const shellBlock = (lines: ReadonlyArray<string>): string => ['```sh', ...lines, '```'].join('\n')
 
 /**
- * Renders one install command per package manager: the first as a code block, the others as
- * code blocks inside one collapsed `<details>`. GitHub renders the blocks inside only with
- * the blank line after `</summary>`.
+ * `fold`: the first command as a code block, the others as code blocks inside one collapsed
+ * `<details>`. GitHub renders the blocks inside only with the blank line after `</summary>`.
+ * `single`: every command in one code block, with `# or` lines between them.
  */
-export const renderInstallMarkdown = (spec: PromatDslSectionSpec): string => {
-  const { packages, managers } = parseInstallPlan(configParams(spec))
+const formatInstall = ({ packages, managers, layout }: InstallPlan): string => {
+  const command = (manager: Manager) => `${MANAGER_COMMANDS[manager]} ${packages.join(' ')}`
   const [first, ...rest] = managers
-  const block = (manager: Manager) =>
-    shellBlock(`${MANAGER_COMMANDS[manager]} ${packages.join(' ')}`)
-  if (rest.length === 0) {
-    return block(first)
+  switch (layout) {
+    case 'fold':
+      if (rest.length === 0) {
+        return shellBlock([command(first)])
+      }
+      return [
+        shellBlock([command(first)]),
+        `<details>\n<summary>${rest.join(', ')}</summary>`,
+        ...rest.map(manager => shellBlock([command(manager)])),
+        '</details>',
+      ].join('\n\n')
+    case 'single':
+      return shellBlock([command(first), ...rest.flatMap(manager => ['# or', command(manager)])])
+    default: {
+      const _exhaustive: never = layout
+      return _exhaustive
+    }
   }
-  return [
-    block(first),
-    `<details>\n<summary>${rest.join(', ')}</summary>`,
-    ...rest.map(block),
-    '</details>',
-  ].join('\n\n')
+}
+
+/** Renders one install command per package manager, reading the `from` package.json first. */
+export const renderInstallSection = async (
+  spec: PromatDslSectionSpec,
+  environment: RenderEnvironment
+): Promise<string> => {
+  const { source, managers, layout } = parseInstallSpec(configParams(spec))
+  const packages = await resolvePackages(source, environment)
+  return formatInstall({ packages, managers, layout })
 }

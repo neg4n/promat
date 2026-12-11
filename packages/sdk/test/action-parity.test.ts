@@ -2,7 +2,7 @@
 // it counts against. Each test fails when the action changes and the SDK does not follow.
 import { readFileSync } from 'node:fs'
 import { availableVariantsMap, type StaticBadgeOptions } from '@igorklepacki/github-badges'
-import { parsePromatSections, renderInstallMarkdown } from '@promat/promat-action'
+import { parsePromatSections, renderInstallSection } from '@promat/promat-action'
 import { type BADGE_STYLES, BADGE_TYPES, INSTALL_MANAGERS, parseReadmeUsage } from '@promat/sdk'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
@@ -71,7 +71,7 @@ describe('vocabularies', () => {
     >()
   })
 
-  it('knows the install managers, in the order the action uses when none are listed', () => {
+  it('knows the install managers, in the order the action uses when none are listed', async () => {
     const spec = (params: Readonly<Record<string, string>>) => ({
       sectionType: 'install' as const,
       sectionId: 'deps',
@@ -81,10 +81,12 @@ describe('vocabularies', () => {
       errors: [],
     })
 
-    const rendered = renderInstallMarkdown(spec({ packages: 'x' }))
+    const rendered = await renderInstallSection(spec({ packages: 'x' }), { year: 2026 })
     const shown = [...rendered.matchAll(/^(\w+) (?:install|add) x$/gm)].map(match => match[1])
 
     expect(shown).toEqual([...INSTALL_MANAGERS])
-    expect(() => renderInstallMarkdown(spec({ packages: 'x', managers: 'deno' }))).toThrow()
+    await expect(
+      renderInstallSection(spec({ packages: 'x', managers: 'deno' }), { year: 2026 })
+    ).rejects.toThrow()
   })
 })

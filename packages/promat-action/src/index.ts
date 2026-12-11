@@ -37,7 +37,7 @@ import { renderScriptMarkdown } from './script-section'
 import {
   type RenderEnvironment,
   renderContributorsMarkdown,
-  renderInstallMarkdown,
+  renderInstallSection,
   renderLicenseSection,
   SectionRenderError,
 } from './sections'
@@ -58,7 +58,7 @@ export type { RenderEnvironment } from './sections'
 export {
   formatYearRange,
   renderContributorsMarkdown,
-  renderInstallMarkdown,
+  renderInstallSection,
   renderLicenseMarkdown,
 } from './sections'
 
@@ -593,7 +593,7 @@ const renderSectionBody = async (
           case 'contributors':
             return renderContributorsMarkdown(spec, environment)
           case 'install':
-            return renderInstallMarkdown(spec)
+            return await renderInstallSection(spec, environment)
           case 'license':
             return await renderLicenseSection(spec, environment)
           case 'script':
@@ -649,7 +649,10 @@ export type GenerateOptions = Readonly<{
   repository?: string
   /** Git data for script sections; without it a script section fails. */
   readGit?: () => Promise<GitSnapshot>
-  /** Reads a file linked from this README; without it `license` sections skip the holder check. */
+  /**
+   * Reads a repository file a spec names (a `license` link or an `install` `from` path); without it
+   * `license` sections skip the holder check and `install` sections with `from` fail.
+   */
   readLinkedFile?: RenderEnvironment['readLinkedFile']
 }>
 
