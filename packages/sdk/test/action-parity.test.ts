@@ -11,6 +11,7 @@ import {
   parseReadmeUsage,
 } from '@promat/sdk'
 import { describe, expect, expectTypeOf, it } from 'vitest'
+import { INSTALL_GLOBAL_MANAGERS } from '../src/types'
 
 const fixture = (name: string): string =>
   readFileSync(new URL(`./fixtures/readmes/${name}`, import.meta.url), 'utf8')
@@ -105,5 +106,24 @@ describe('vocabularies', () => {
     await expect(
       renderInstallSection(spec({ packages: 'x', managers: 'deno' }), { year: 2026 })
     ).rejects.toThrow()
+  })
+
+  it('knows the managers a global install shows when none are listed, in order', async () => {
+    const rendered = await renderInstallSection(
+      {
+        sectionType: 'install',
+        sectionId: 'cli',
+        specText: '',
+        dynamic: false,
+        entries: [
+          { kind: 'config', params: { packages: 'x', global: 'true' }, line: 1, original: '' },
+        ],
+        errors: [],
+      },
+      { year: 2026 }
+    )
+    const shown = [...rendered.matchAll(/^(\w+) .*\bx$/gm)].map(match => match[1])
+
+    expect(shown).toEqual([...INSTALL_GLOBAL_MANAGERS])
   })
 })

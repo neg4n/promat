@@ -142,6 +142,42 @@ describe('aggregateStats', () => {
     })
   })
 
+  it('counts the global default managers for a global install section that lists none', () => {
+    const install = (id: string, params: Readonly<Record<string, string>>) => ({
+      type: 'install' as const,
+      id,
+      dynamic: false,
+      specErrors: 0,
+      entries: [{ kind: 'config', params: { packages: 'x', ...params } }],
+    })
+    const count = (params: Readonly<Record<string, string>>) =>
+      aggregateStats([report({ files: [{ path: 'README.md', sections: [install('a', params)] }] })])
+        .installManagers
+    const once = { uses: 1, repos: 1 }
+
+    expect(count({ global: 'true' })).toEqual({
+      npm: once,
+      pnpm: once,
+      yarn: zero,
+      bun: once,
+      other: zero,
+    })
+    expect(count({ global: 'true', managers: 'yarn npm' })).toEqual({
+      npm: once,
+      pnpm: zero,
+      yarn: once,
+      bun: zero,
+      other: zero,
+    })
+    expect(count({ global: 'false' })).toEqual({
+      npm: once,
+      pnpm: once,
+      yarn: once,
+      bun: once,
+      other: zero,
+    })
+  })
+
   it('counts a maintenance-complete card as a badge type and in no style row', () => {
     const markdown = [
       '<!-- promat:spec:badges top',
