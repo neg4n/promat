@@ -160,13 +160,16 @@ export const renderLicenseSection = async (
   return formatLicenseNotice(notice, environment.year)
 }
 
-/** The command that installs regular dependencies, per package manager. */
+/** Where a command installs: the project in the working directory, or the whole machine. */
+type Target = 'project' | 'global'
+
+/** Each manager's install command before flags and packages, per target. The only place a command is spelled. */
 const MANAGER_COMMANDS = {
-  npm: 'npm install',
-  pnpm: 'pnpm add',
-  yarn: 'yarn add',
-  bun: 'bun add',
-} as const satisfies Record<string, string>
+  npm: { project: 'npm install', global: 'npm install -g' },
+  pnpm: { project: 'pnpm add', global: 'pnpm add -g' },
+  yarn: { project: 'yarn add', global: 'yarn global add' },
+  bun: { project: 'bun add', global: 'bun add -g' },
+} as const satisfies Record<string, Readonly<Record<Target, string>>>
 
 type Manager = keyof typeof MANAGER_COMMANDS
 
@@ -175,10 +178,20 @@ const isManager = (value: string): value is Manager => Object.hasOwn(MANAGER_COM
 
 type NonEmpty<T> = readonly [T, ...T[]]
 
-/** Fixed: a manager added to MANAGER_COMMANDS later must not change what existing specs render. */
-const DEFAULT_MANAGERS: NonEmpty<Manager> = ['npm', 'pnpm', 'yarn', 'bun']
+/** Fixed per target: a manager added to MANAGER_COMMANDS later must not change what existing specs render. */
+const DEFAULT_MANAGERS = {
+  project: ['npm', 'pnpm', 'yarn', 'bun'],
+  global: ['npm', 'pnpm', 'bun'],
+} as const satisfies Readonly<Record<Target, NonEmpty<Manager>>>
 
-const INSTALL_KEYS: ReadonlyArray<string> = ['from', 'packages', 'managers', 'layout']
+const INSTALL_KEYS = ['from', 'packages', 'managers', 'layout'] as const
+
+type InstallKey = (typeof INSTALL_KEYS)[number]
+
+/** The config line once every key is known. Reading a key that is not in INSTALL_KEYS does not compile. */
+type InstallParams = Readonly<Partial<Record<InstallKey, string>>>
+
+const isInstallKey = (key: string): key is InstallKey => INSTALL_KEYS.some(known => known === key)
 
 const LAYOUTS = ['fold', 'single'] as const
 
@@ -201,11 +214,17 @@ type InstallSource =
   | Readonly<{ kind: 'manifest'; from: string; extras: ReadonlyArray<string> }>
 
 /** The spec after validation, before any file is read. */
-type InstallSpec = Readonly<{ source: InstallSource; managers: NonEmpty<Manager>; layout: Layout }>
+type InstallSpec = Readonly<{
+  source: InstallSource
+  target: Target
+  managers: NonEmpty<Manager>
+  layout: Layout
+}>
 
 /** What formatting reads. Formatting never sees params or paths. */
 type InstallPlan = Readonly<{
   packages: NonEmpty<string>
+  target: Target
   /** The first manager is the visible command. */
   managers: NonEmpty<Manager>
   layout: Layout
@@ -258,10 +277,10 @@ const parseFrom = (from: string): string => {
   return from
 }
 
-const parseSource = (params: Params): InstallSource => {
-  const from = params['from']
+const parseSource = (params: InstallParams): InstallSource => {
+  const from = params.from
   const path = from === undefined ? undefined : parseFrom(from)
-  const [first, ...rest] = parsePackages(params['packages'] ?? '')
+  const [first, ...rest] = parsePackages(params.packages ?? '')
   if (path !== undefined) {
     return { kind: 'manifest', from: path, extras: first === undefined ? [] : [first, ...rest] }
   }
@@ -283,20 +302,30 @@ const parseLayout = (value: string | undefined): Layout => {
   return value
 }
 
-/** Unlike other sections, `install` rejects unknown keys, so a key written before it ships cannot change output later. */
-const parseInstallSpec = (params: Params): InstallSpec => {
-  const unknown = Object.keys(params).find(key => !INSTALL_KEYS.includes(key))
+/**
+ * Unlike other sections, `install` rejects unknown keys, so a key written before it ships cannot
+ * change output later. Fails on the first key that is not in INSTALL_KEYS.
+ */
+const readInstallParams = (params: Params): InstallParams => {
+  const unknown = Object.keys(params).find(key => !isInstallKey(key))
   if (unknown !== undefined) {
     throw new SectionRenderError(
       `has an unknown key "${unknown}". Supported keys: ${INSTALL_KEYS.join(', ')}.`
     )
   }
+  return params
+}
+
+const parseInstallSpec = (config: Params): InstallSpec => {
+  const params = readInstallParams(config)
   const source = parseSource(params)
-  const managers = params['managers']
+  const target: Target = 'project'
   return {
     source,
-    managers: managers === undefined ? DEFAULT_MANAGERS : parseManagers(managers),
-    layout: parseLayout(params['layout']),
+    target,
+    managers:
+      params.managers === undefined ? DEFAULT_MANAGERS[target] : parseManagers(params.managers),
+    layout: parseLayout(params.layout),
   }
 }
 
@@ -364,13 +393,16 @@ const resolvePackages = async (
 /** Validated packages hold no backticks, so a three-backtick fence always holds the command. */
 const shellBlock = (lines: ReadonlyArray<string>): string => ['```sh', ...lines, '```'].join('\n')
 
+const commandLine = (manager: Manager, target: Target, packages: NonEmpty<string>): string =>
+  [MANAGER_COMMANDS[manager][target], ...packages].join(' ')
+
 /**
  * `fold`: the first command as a code block, the others as code blocks inside one collapsed
  * `<details>`. GitHub renders the blocks inside only with the blank line after `</summary>`.
  * `single`: every command in one code block, with `# or` lines between them.
  */
-const formatInstall = ({ packages, managers, layout }: InstallPlan): string => {
-  const command = (manager: Manager) => `${MANAGER_COMMANDS[manager]} ${packages.join(' ')}`
+const formatInstall = ({ packages, target, managers, layout }: InstallPlan): string => {
+  const command = (manager: Manager) => commandLine(manager, target, packages)
   const [first, ...rest] = managers
   switch (layout) {
     case 'fold':
@@ -397,7 +429,7 @@ export const renderInstallSection = async (
   spec: PromatDslSectionSpec,
   environment: RenderEnvironment
 ): Promise<string> => {
-  const { source, managers, layout } = parseInstallSpec(configParams(spec))
+  const { source, target, managers, layout } = parseInstallSpec(configParams(spec))
   const packages = await resolvePackages(source, environment)
-  return formatInstall({ packages, managers, layout })
+  return formatInstall({ packages, target, managers, layout })
 }
