@@ -199866,7 +199866,7 @@ const DEFAULT_MANAGERS = {
     project: ['npm', 'pnpm', 'yarn', 'bun'],
     global: ['npm', 'pnpm', 'bun'],
 };
-const INSTALL_KEYS = ['from', 'packages', 'managers', 'layout'];
+const INSTALL_KEYS = ['from', 'packages', 'managers', 'layout', 'global', 'allowBuild'];
 const isInstallKey = (key) => INSTALL_KEYS.some(known => known === key);
 const LAYOUTS = ['fold', 'single'];
 const isLayout = (value) => LAYOUTS.some(layout => layout === value);
@@ -199936,14 +199936,55 @@ const readInstallParams = (params) => {
     }
     return params;
 };
+const parseTarget = (value) => {
+    switch (value) {
+        case undefined:
+        case 'false':
+            return 'project';
+        case 'true':
+            return 'global';
+        default:
+            throw new SectionRenderError(`has an invalid \`global\` "${value}". Use true or false.`);
+    }
+};
+const parseAllowBuild = (value) => {
+    const names = [];
+    for (const name of words(value)) {
+        if (!PACKAGE_NAME_PATTERN.test(name)) {
+            throw new SectionRenderError(`has an invalid package "${name}" in \`allowBuild\`. Use names without a version, such as \`esbuild\` or \`@swc/core\`, separated by spaces.`);
+        }
+        if (names.includes(name)) {
+            throw new SectionRenderError(`lists "${name}" twice in \`allowBuild\`.`);
+        }
+        names.push(name);
+    }
+    const [first, ...rest] = names;
+    if (first === undefined) {
+        throw new SectionRenderError('has an empty `allowBuild`. List package names or leave the key out.');
+    }
+    return [first, ...rest];
+};
+const chooseManagers = (params, target) => {
+    const managers = params.managers === undefined ? DEFAULT_MANAGERS[target] : parseManagers(params.managers);
+    const allowBuild = params.allowBuild === undefined ? [] : parseAllowBuild(params.allowBuild);
+    if (allowBuild.length > 0 && params.managers === undefined) {
+        throw new SectionRenderError('has `allowBuild` without `managers`. bun has no flag that allows a dependency\'s build script, so list the managers whose command works, for example `managers="npm pnpm"`.');
+    }
+    if (allowBuild.length > 0 && !managers.includes('pnpm')) {
+        throw new SectionRenderError('has `allowBuild`, which only pnpm uses, but `managers` does not list pnpm. Add pnpm or remove `allowBuild`.');
+    }
+    const choose = (name) => name === 'pnpm' ? { name, allowBuild } : { name };
+    const [first, ...rest] = managers;
+    return [choose(first), ...rest.map(choose)];
+};
 const parseInstallSpec = (config) => {
     const params = readInstallParams(config);
     const source = parseSource(params);
-    const target = 'project';
+    const target = parseTarget(params.global);
     return {
         source,
         target,
-        managers: params.managers === undefined ? DEFAULT_MANAGERS[target] : parseManagers(params.managers),
+        managers: chooseManagers(params, target),
         layout: parseLayout(params.layout),
     };
 };
@@ -199993,9 +200034,23 @@ const resolvePackages = async (source, environment) => {
     }
 };
 const shellBlock = (lines) => ['```sh', ...lines, '```'].join('\n');
-const commandLine = (manager, target, packages) => [MANAGER_COMMANDS[manager][target], ...packages].join(' ');
+const managerFlags = (choice) => {
+    switch (choice.name) {
+        case 'pnpm':
+            return choice.allowBuild.map(name => `--allow-build=${name}`);
+        case 'npm':
+        case 'yarn':
+        case 'bun':
+            return [];
+        default: {
+            const _exhaustive = choice;
+            return _exhaustive;
+        }
+    }
+};
+const commandLine = (choice, target, packages) => [MANAGER_COMMANDS[choice.name][target], ...managerFlags(choice), ...packages].join(' ');
 const formatInstall = ({ packages, target, managers, layout }) => {
-    const command = (manager) => commandLine(manager, target, packages);
+    const command = (choice) => commandLine(choice, target, packages);
     const [first, ...rest] = managers;
     switch (layout) {
         case 'fold':
@@ -200004,12 +200059,12 @@ const formatInstall = ({ packages, target, managers, layout }) => {
             }
             return [
                 shellBlock([command(first)]),
-                `<details>\n<summary>${rest.join(', ')}</summary>`,
-                ...rest.map(manager => shellBlock([command(manager)])),
+                `<details>\n<summary>${rest.map(choice => choice.name).join(', ')}</summary>`,
+                ...rest.map(choice => shellBlock([command(choice)])),
                 '</details>',
             ].join('\n\n');
         case 'single':
-            return shellBlock([command(first), ...rest.flatMap(manager => ['# or', command(manager)])]);
+            return shellBlock([command(first), ...rest.flatMap(choice => ['# or', command(choice)])]);
         default: {
             const _exhaustive = layout;
             return _exhaustive;
