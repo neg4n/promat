@@ -348,21 +348,33 @@ With one manager the region is a single code block. Keep your `## Install` headi
 
 - `from`: the path to a `package.json` in the repository. Its `name` is the first package in every command, so a rename reaches the README on the next run. The path must end in `package.json` and resolves as `href` does in §4.3: relative to the README, or to the repository root when it starts with `/`.
 - `packages`: more packages, separated by spaces, printed after the `from` package in the order written. Required when `from` is absent. Quote the value when it lists more than one package.
-- `managers` (default `"npm pnpm yarn bun"`): the package managers to show, separated by spaces, in order. The first one is the visible command.
-- `layout` (default `fold`): `fold` shows the first manager and folds the rest, as above. `single` prints every command in one code block with `# or` lines between them. GitHub's copy button then copies the whole block, and pasted into a shell it runs every command, one package manager after another, which can leave several lockfiles. `fold` gives each command its own copy button.
+- `managers` (default `"npm pnpm yarn bun"`, or `"npm pnpm bun"` with `global=true`): the package managers to show, separated by spaces, in order. The first one is the visible command.
+- `layout` (default `fold`): `fold` shows the first manager and folds the rest, as above. `single` prints every command in one code block with `# or` lines between them. GitHub's copy button then copies the whole block, and pasted into a shell it runs every command, one package manager after another. A project install can then leave several lockfiles, and a global install installs the tool once per manager. `fold` gives each command its own copy button.
+- `global` (default `false`): `true` prints the command that installs the packages for the whole machine, the way a command-line tool is installed. `false` is the same as leaving the key out.
+- `allowBuild`: the names of dependencies whose build scripts pnpm may run, separated by spaces. Each name adds `--allow-build=<name>` to the pnpm command, in the order written, with or without `global`. No other command changes. Needs `managers`, and `managers` must list `pnpm`.
 
 Any other key fails the run, unlike §3.4, so a key written today cannot change the output when a later version adds it.
 
-| Manager | Command |
-| --- | --- |
-| `npm` | `npm install <packages>` |
-| `pnpm` | `pnpm add <packages>` |
-| `yarn` | `yarn add <packages>` |
-| `bun` | `bun add <packages>` |
+| Manager | Command | With `global=true` |
+| --- | --- | --- |
+| `npm` | `npm install <packages>` | `npm install -g <packages>` |
+| `pnpm` | `pnpm add <packages>` | `pnpm add -g <packages>` |
+| `yarn` | `yarn add <packages>` | `yarn global add <packages>` |
+| `bun` | `bun add <packages>` | `bun add -g <packages>` |
 
-Each package is a name, optionally scoped, optionally followed by `@` and an exact version or a tag: `d3`, `@types/d3`, `d3@7.9.0`, `typescript@next`. Flags (`-D`), ranges (`d3@^7`, `x@>=1`) and protocols (`npm:x`, `file:../x`, `git+https://...`) are rejected for now, because a shell would interpret some of them. Later versions may allow ranges and protocols.
+Yarn 2 and later have no global install, so `global=true` leaves `yarn` out of the default list. List `yarn` in `managers` to print the Yarn 1 command.
 
-Every command installs regular dependencies. `from` reads only `name`, so no version is printed. `promat-action` fails the run when the `from` file is missing, is outside the repository, is not valid JSON, has no valid `name`, or has `"private": true`. npm refuses to publish a private package, so name a package published another way in `packages` instead.
+pnpm 10 and later skip the build scripts of dependencies (`postinstall` and the like), so a package that needs one, for example to download a binary, installs broken. `allowBuild` names the dependencies pnpm should let through:
+
+```text
+pnpm add -g --allow-build=@acme/prebuilt acme-cli
+```
+
+npm and Yarn 1 run those scripts without a flag. bun runs them only for packages on its own trusted list and has no flag for a dependency of the package being installed. That is why `allowBuild` needs `managers`. List only the managers whose command gives a working install. `--allow-build` needs pnpm 10.4 or later, and older pnpm rejects it. A name is a package name without a version. Every name you list can run code on the reader's machine, so list only the dependencies that need it.
+
+Each package is a name, optionally scoped, optionally followed by `@` and an exact version or a tag: `d3`, `@types/d3`, `d3@7.9.0`, `typescript@next`. Flags (`-D`), ranges (`d3@^7`, `x@>=1`) and protocols (`npm:x`, `file:../x`, `git+https://...`) are rejected for now, because a shell would interpret some of them. Later versions may allow ranges and protocols. The flags in the table are the only ones Promat prints.
+
+Without `global`, every command installs regular dependencies. `from` reads only `name`, so no version is printed. `promat-action` fails the run when the `from` file is missing, is outside the repository, is not valid JSON, has no valid `name`, or has `"private": true`. npm refuses to publish a private package, so name a package published another way in `packages` instead.
 
 **Examples**
 
@@ -395,6 +407,30 @@ bun add bitf
 <!-- promat:end:install self -->
 ````
 
+In a repository whose root `package.json` is named `acme-cli`, a command-line tool renders:
+
+````md
+<!-- promat:spec:install cli
+config|from=package.json|global=true|managers="npm pnpm"|allowBuild=@acme/prebuilt
+-->
+<!-- promat:begin:install cli -->
+
+```sh
+npm install -g acme-cli
+```
+
+<details>
+<summary>pnpm</summary>
+
+```sh
+pnpm add -g --allow-build=@acme/prebuilt acme-cli
+```
+
+</details>
+
+<!-- promat:end:install cli -->
+````
+
 ### 4.6 Reserved section types
 
 `related-projects` is parsed but not generated in v0. `promat-action` fails the whole run if a file contains a region of this type. The planned keys are listed for reference only.
@@ -408,7 +444,7 @@ bun add bitf
 
 ## 5. Validation and errors
 
-- Hard failures (the run stops): a spec error in a section, a region without a spec, a region hidden by HTML on the line before a marker, a reserved section type, a badges section that renders no badges, a `contributors`, `install` or `license` section with a missing or invalid key, an unknown key in an `install` section, an `install` section whose `from` file is missing, is not valid JSON, is private or has no valid `name`, a `license` section whose linked file is missing or has no `Copyright` line with its `holder`, or a `script` section that throws, has a syntax error, returns no string, emits a `<!-- promat:` comment, exceeds a limit, or runs in a shallow clone.
+- Hard failures (the run stops): a spec error in a section, a region without a spec, a region hidden by HTML on the line before a marker, a reserved section type, a badges section that renders no badges, a `contributors`, `install` or `license` section with a missing or invalid key, an unknown key in an `install` section, an `install` section with `allowBuild` but no `managers`, or no `pnpm` in it, an `install` section whose `from` file is missing, is not valid JSON, is private or has no valid `name`, a `license` section whose linked file is missing or has no `Copyright` line with its `holder`, or a `script` section that throws, has a syntax error, returns no string, emits a `<!-- promat:` comment, exceeds a limit, or runs in a shallow clone.
 - Soft failures (warning, badge dropped): an unknown badge type, or invalid badge options such as an unsupported `style` or `period`, or a missing required key. For a `maintenance-complete` card also a missing `href`, an unknown `scope`, or a key it does not take.
 - `spec-lex` errors: an unterminated quote, an invalid escape, or an unexpected character.
 - `spec-parse` errors: a missing `|key=value`, a missing `=`, or unquoted spaces in a value.

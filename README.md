@@ -81,7 +81,7 @@ tech-stack|name=TypeScript
 config|max=24|columns=8
 ```
 
-**Install.** One install command per package manager. The first is shown, the others fold into one `<details>` block; `layout=single` puts them all in one block. `from` takes the package name from a `package.json`, root or nested.
+**Install.** One install command per package manager. The first is shown, the others fold into one `<details>` block; `layout=single` puts them all in one block. `from` takes the package name from a `package.json`, root or nested. `global=true` prints the global install of a command-line tool, and `allowBuild` adds pnpm's `--allow-build` for dependencies that need their build script.
 
 ```text
 config|packages="@acme/widget react"|managers="pnpm npm yarn bun"

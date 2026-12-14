@@ -423,6 +423,39 @@ describe('generateMarkdown', () => {
     expect(await generateMarkdown(example, { readLinkedFile })).toBe(example)
   })
 
+  it('renders the SPEC.md command-line tool example unchanged from a package.json', async () => {
+    const spec = readFileSync(new URL('../../parser/SPEC.md', import.meta.url), 'utf8')
+    const installSection = /### 4\.5 `install`[\s\S]*?\n### /.exec(spec)?.[0] ?? ''
+    const example =
+      /<!-- promat:spec:install cli[\s\S]*?<!-- promat:end:install cli -->/.exec(
+        installSection
+      )?.[0] ?? ''
+    const readLinkedFile = async (filePath: string) =>
+      filePath === 'package.json' ? '{ "name": "acme-cli" }' : undefined
+
+    expect(example).toContain('global=true')
+    expect(example).toContain('pnpm add -g --allow-build=@acme/prebuilt acme-cli')
+    expect(await generateMarkdown(example, { readLinkedFile })).toBe(example)
+  })
+
+  it('prints the commands in the SPEC.md install table', async () => {
+    const spec = readFileSync(new URL('../../parser/SPEC.md', import.meta.url), 'utf8')
+    const installSection = /### 4\.5 `install`[\s\S]*?\n### /.exec(spec)?.[0] ?? ''
+    const rows = [...installSection.matchAll(/^\| `(\w+)` \| `([^`]+)` \| `([^`]+)` \|$/gm)]
+    const render = async (spec: string) =>
+      regionOf(await generateMarkdown(section('install', spec)))?.split('\n')[1]
+
+    expect(rows.map(row => row[1])).toEqual(['npm', 'pnpm', 'yarn', 'bun'])
+    for (const [, manager, project, global] of rows) {
+      expect(await render(`config|packages=x|managers=${manager}`)).toBe(
+        project?.replace('<packages>', 'x')
+      )
+      expect(await render(`config|packages=x|managers=${manager}|global=true`)).toBe(
+        global?.replace('<packages>', 'x')
+      )
+    }
+  })
+
   it('fails when HTML right above the end marker hides the region', async () => {
     const input = [
       '<!-- promat:spec:install deps',
@@ -1109,7 +1142,7 @@ describe('install sections', () => {
     ['config|packages=d3|managers=toString', 'unknown manager "toString"'],
     [
       'config|packages=d3|dev=true',
-      'has an unknown key "dev". Supported keys: from, packages, managers, layout.',
+      'has an unknown key "dev". Supported keys: from, packages, managers, layout, global, allowBuild.',
     ],
     ['config|from=""', 'has an empty `from`. Name a package.json or leave the key out.'],
     [
@@ -1130,8 +1163,242 @@ describe('install sections', () => {
     await expect(
       generateMarkdown(section('install', 'config|packages=d3|dev=true'))
     ).rejects.toThrow(
-      'Promat action error: install section "main" has an unknown key "dev". Supported keys: from, packages, managers, layout.'
+      'Promat action error: install section "main" has an unknown key "dev". Supported keys: from, packages, managers, layout, global, allowBuild.'
     )
+  })
+
+  describe('global and allowBuild', () => {
+    const readName =
+      (name: string) =>
+      async (filePath: string): Promise<string | undefined> =>
+        filePath === 'package.json' ? JSON.stringify({ name }) : undefined
+    const block = (...lines: string[]) => ['```sh', ...lines, '```'].join('\n')
+    const folded = (first: string, rest: ReadonlyArray<readonly [string, string]>) =>
+      [
+        block(first),
+        `<details>\n<summary>${rest.map(([name]) => name).join(', ')}</summary>`,
+        ...rest.map(([, command]) => block(command)),
+        '</details>',
+      ].join('\n\n')
+    const commandLines = (region: string | undefined) =>
+      [...(region ?? '').matchAll(/```sh\n([\s\S]*?)\n```/g)]
+        .flatMap(match => (match[1] ?? '').split('\n'))
+        .filter(line => line !== '# or')
+    const SHELL_SAFE = /^[\w@./+=-]+( [\w@./+=-]+)*$/
+
+    const tmrSpec =
+      'config|from=package.json|global=true|managers="npm pnpm"|allowBuild=@zenbu-labs/pixel'
+    const tmrFold = folded('npm install -g terminal-markdown-render', [
+      ['pnpm', 'pnpm add -g --allow-build=@zenbu-labs/pixel terminal-markdown-render'],
+    ])
+    const tmrSingle = block(
+      'npm install -g terminal-markdown-render',
+      '# or',
+      'pnpm add -g --allow-build=@zenbu-labs/pixel terminal-markdown-render'
+    )
+
+    it.each([
+      ['npm', 'npm install -g left-pad'],
+      ['pnpm', 'pnpm add -g left-pad'],
+      ['yarn', 'yarn global add left-pad'],
+      ['bun', 'bun add -g left-pad'],
+    ])('uses the global command for %s', async (manager, command) => {
+      const output = await generateMarkdown(
+        section('install', `config|packages=left-pad|managers=${manager}|global=true`)
+      )
+
+      expect(regionOf(output)).toBe(block(command))
+    })
+
+    it('defaults to npm, pnpm and bun for a global install', async () => {
+      const output = await generateMarkdown(
+        section('install', 'config|from=package.json|global=true'),
+        { readLinkedFile: readName('acme-cli') }
+      )
+
+      expect(regionOf(output)).toBe(
+        folded('npm install -g acme-cli', [
+          ['pnpm', 'pnpm add -g acme-cli'],
+          ['bun', 'bun add -g acme-cli'],
+        ])
+      )
+      expect(output).not.toContain('yarn')
+    })
+
+    it.each([
+      ['fold', tmrSpec, tmrFold],
+      ['single', `${tmrSpec}|layout=single`, tmrSingle],
+    ])('renders the terminal-markdown-render install in the %s layout, the same on a second run', async (_layout, spec, region) => {
+      const readLinkedFile = readName('terminal-markdown-render')
+
+      const once = await generateMarkdown(section('install', spec), { readLinkedFile })
+
+      expect(regionOf(once)).toBe(region)
+      expect(await generateMarkdown(once, { readLinkedFile })).toBe(once)
+    })
+
+    it('keeps the terminal-markdown-render install in a CRLF file', async () => {
+      const readLinkedFile = readName('terminal-markdown-render')
+      const input = section('install', tmrSpec).replaceAll('\n', '\r\n')
+
+      const once = await generateMarkdown(input, { readLinkedFile })
+
+      expect(once).toContain(tmrFold.replaceAll('\n', '\r\n'))
+      expect(once.replaceAll('\r\n', '')).not.toContain('\n')
+      expect(await generateMarkdown(once, { readLinkedFile })).toBe(once)
+    })
+
+    it('prints an explicit yarn and every allowed build, in the order written', async () => {
+      const output = await generateMarkdown(
+        section(
+          'install',
+          'config|packages=acme-cli|global=true|managers="pnpm npm yarn"|allowBuild="sharp @acme/prebuilt"|layout=single'
+        )
+      )
+
+      expect(regionOf(output)).toBe(
+        block(
+          'pnpm add -g --allow-build=sharp --allow-build=@acme/prebuilt acme-cli',
+          '# or',
+          'npm install -g acme-cli',
+          '# or',
+          'yarn global add acme-cli'
+        )
+      )
+    })
+
+    it('adds allowBuild to a project install', async () => {
+      const output = await generateMarkdown(
+        section('install', 'config|packages=acme-images|managers="npm pnpm"|allowBuild=sharp')
+      )
+
+      expect(regionOf(output)).toBe(
+        folded('npm install acme-images', [['pnpm', 'pnpm add --allow-build=sharp acme-images']])
+      )
+    })
+
+    it.each([
+      ['config|packages=left-pad'],
+      ['config|packages=left-pad|layout=single'],
+      [d3NoDom],
+      [`${d3NoDom}|layout=single`],
+    ])('renders %s with global=false as without the key', async spec => {
+      const without = await generateMarkdown(section('install', spec))
+      const withFalse = await generateMarkdown(section('install', `${spec}|global=false`))
+
+      expect(regionOf(withFalse)).toBe(regionOf(without))
+    })
+
+    it('changes only the pnpm command', async () => {
+      const spec = 'config|packages=acme-images|managers="npm pnpm yarn bun"|layout=single'
+
+      const without = regionOf(await generateMarkdown(section('install', spec)))?.split('\n')
+      const withFlag = regionOf(
+        await generateMarkdown(section('install', `${spec}|allowBuild=sharp`))
+      )?.split('\n')
+
+      expect(withFlag?.length).toBe(without?.length)
+      expect(withFlag?.filter((line, index) => line !== without?.[index])).toEqual([
+        'pnpm add --allow-build=sharp acme-images',
+      ])
+    })
+
+    it.each([
+      ['"pnpm npm"', 'pnpm add -g --allow-build=sharp x'],
+      ['"npm pnpm"', 'npm install -g x'],
+    ])('puts the flag on pnpm wherever it sits in %s', async (managers, first) => {
+      const output = await generateMarkdown(
+        section('install', `config|packages=x|global=true|managers=${managers}|allowBuild=sharp`)
+      )
+      const lines = commandLines(regionOf(output))
+
+      expect(lines[0]).toBe(first)
+      expect(lines).toContain('pnpm add -g --allow-build=sharp x')
+    })
+
+    it('still fails for a private package', async () => {
+      await expect(
+        generateMarkdown(section('install', 'config|from=package.json|global=true'), {
+          readLinkedFile: async () => '{ "name": "acme-cli", "private": true }',
+        })
+      ).rejects.toThrow('reads "package.json", which is private')
+    })
+
+    const sweep = ['npm', 'pnpm', 'yarn', 'bun'].flatMap(manager =>
+      ['false', 'true'].flatMap(global =>
+        ['', '|allowBuild=@acme/prebuilt', '|allowBuild="sharp @acme/prebuilt"'].flatMap(
+          allowBuild =>
+            ['fold', 'single'].map(layout => {
+              const managers =
+                allowBuild === '' || manager === 'pnpm' ? manager : `"${manager} pnpm"`
+              return `config|packages="@scope/x y@1.0.0"|managers=${managers}|global=${global}${allowBuild}|layout=${layout}`
+            })
+        )
+      )
+    )
+
+    it.each(sweep)('prints only shell-safe command lines for %s', async spec => {
+      const lines = commandLines(regionOf(await generateMarkdown(section('install', spec))))
+
+      expect(lines.length).toBeGreaterThan(0)
+      for (const line of lines) {
+        expect(line).toMatch(SHELL_SAFE)
+      }
+    })
+
+    const invalidName = (name: string) =>
+      `has an invalid package "${name}" in \`allowBuild\`. Use names without a version, such as \`esbuild\` or \`@swc/core\`, separated by spaces.`
+    const keys = 'Supported keys: from, packages, managers, layout, global, allowBuild.'
+
+    it.each([
+      ['config|packages=d3|global=yes', 'has an invalid `global` "yes". Use true or false.'],
+      ['config|packages=d3|global=""', 'has an invalid `global` "". Use true or false.'],
+      ['config|packages=d3|global=TRUE', 'has an invalid `global` "TRUE". Use true or false.'],
+      ['config|packages=d3|global=1', 'has an invalid `global` "1". Use true or false.'],
+      [
+        'config|packages=d3|allowBuild=esbuild',
+        'has `allowBuild` without `managers`. bun has no flag that allows a dependency\'s build script, so list the managers whose command works, for example `managers="npm pnpm"`.',
+      ],
+      ['config|packages=d3|global=true|allowBuild=esbuild', 'has `allowBuild` without `managers`.'],
+      [
+        'config|packages=d3|managers="npm bun"|allowBuild=esbuild',
+        'has `allowBuild`, which only pnpm uses, but `managers` does not list pnpm. Add pnpm or remove `allowBuild`.',
+      ],
+      [
+        'config|packages=d3|managers=pnpm|allowBuild=""',
+        'has an empty `allowBuild`. List package names or leave the key out.',
+      ],
+      [
+        'config|packages=d3|managers=pnpm|allowBuild="esbuild esbuild"',
+        'lists "esbuild" twice in `allowBuild`.',
+      ],
+      ['config|packages=d3|managers=pnpm|allowBuild=esbuild@0.25.0', invalidName('esbuild@0.25.0')],
+      ['config|packages=d3|managers=pnpm|allowBuild=-g', invalidName('-g')],
+      ['config|packages=d3|managers=pnpm|allowBuild=a,b', invalidName('a,b')],
+      ['config|packages=d3|managers=pnpm|allowBuild=*', invalidName('*')],
+      ['config|packages=d3|managers=pnpm|allowBuild=npm:x', invalidName('npm:x')],
+      ['config|packages=d3|managers=pnpm|allowBuild=!x', invalidName('!x')],
+      ['config|packages=d3|managers=pnpm|allowBuild=`x`', invalidName('`x`')],
+      ['config|packages=d3|managers=pnpm|allowBuild="$(id)"', invalidName('$(id)')],
+      ['config|packages=d3|managers=pnpm|allowBuild="x;y"', invalidName('x;y')],
+      [
+        'config|packages=d3|managers=pnpm|allowBuild=--dangerously-allow-all-builds',
+        invalidName('--dangerously-allow-all-builds'),
+      ],
+      ['config|packages="-g d3"', 'has an invalid package "-g" in `packages`.'],
+      [
+        'config|packages="--allow-build=x d3"',
+        'has an invalid package "--allow-build=x" in `packages`.',
+      ],
+      ['config|packages=d3|allowbuild=x', `has an unknown key "allowbuild". ${keys}`],
+      ['config|packages=d3|allow-build=x', `has an unknown key "allow-build". ${keys}`],
+      ['config|packages=d3|Global=true', `has an unknown key "Global". ${keys}`],
+      ['config|packages=d3|managers=deno|allowBuild=""', 'has an unknown manager "deno"'],
+    ])('rejects %s', async (spec, message) => {
+      await expect(generateMarkdown(section('install', spec))).rejects.toThrow(
+        `Promat action error: install section "main" ${message}`
+      )
+    })
   })
 
   describe('from a package.json', () => {

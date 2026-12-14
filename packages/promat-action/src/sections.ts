@@ -184,7 +184,7 @@ const DEFAULT_MANAGERS = {
   global: ['npm', 'pnpm', 'bun'],
 } as const satisfies Readonly<Record<Target, NonEmpty<Manager>>>
 
-const INSTALL_KEYS = ['from', 'packages', 'managers', 'layout'] as const
+const INSTALL_KEYS = ['from', 'packages', 'managers', 'layout', 'global', 'allowBuild'] as const
 
 type InstallKey = (typeof INSTALL_KEYS)[number]
 
@@ -192,6 +192,14 @@ type InstallKey = (typeof INSTALL_KEYS)[number]
 type InstallParams = Readonly<Partial<Record<InstallKey, string>>>
 
 const isInstallKey = (key: string): key is InstallKey => INSTALL_KEYS.some(known => known === key)
+
+/**
+ * A listed manager with the options only it takes. `allowBuild` exists on pnpm alone, so no other
+ * manager's command can print it.
+ */
+type ManagerChoice =
+  | Readonly<{ name: 'pnpm'; allowBuild: ReadonlyArray<string> }>
+  | Readonly<{ name: Exclude<Manager, 'pnpm'> }>
 
 const LAYOUTS = ['fold', 'single'] as const
 
@@ -217,7 +225,7 @@ type InstallSource =
 type InstallSpec = Readonly<{
   source: InstallSource
   target: Target
-  managers: NonEmpty<Manager>
+  managers: NonEmpty<ManagerChoice>
   layout: Layout
 }>
 
@@ -226,7 +234,7 @@ type InstallPlan = Readonly<{
   packages: NonEmpty<string>
   target: Target
   /** The first manager is the visible command. */
-  managers: NonEmpty<Manager>
+  managers: NonEmpty<ManagerChoice>
   layout: Layout
 }>
 
@@ -316,15 +324,78 @@ const readInstallParams = (params: Params): InstallParams => {
   return params
 }
 
+/** `true` is global, `false` or absent is project; anything else fails as `anon` does. */
+const parseTarget = (value: string | undefined): Target => {
+  switch (value) {
+    case undefined:
+    case 'false':
+      return 'project'
+    case 'true':
+      return 'global'
+    default:
+      throw new SectionRenderError(`has an invalid \`global\` "${value}". Use true or false.`)
+  }
+}
+
+/** Names matching PACKAGE_NAME_PATTERN, no duplicates, at least one. Each becomes a pnpm flag. */
+const parseAllowBuild = (value: string): NonEmpty<string> => {
+  const names: string[] = []
+  for (const name of words(value)) {
+    if (!PACKAGE_NAME_PATTERN.test(name)) {
+      throw new SectionRenderError(
+        `has an invalid package "${name}" in \`allowBuild\`. Use names without a version, such as \`esbuild\` or \`@swc/core\`, separated by spaces.`
+      )
+    }
+    if (names.includes(name)) {
+      throw new SectionRenderError(`lists "${name}" twice in \`allowBuild\`.`)
+    }
+    names.push(name)
+  }
+  const [first, ...rest] = names
+  if (first === undefined) {
+    throw new SectionRenderError(
+      'has an empty `allowBuild`. List package names or leave the key out.'
+    )
+  }
+  return [first, ...rest]
+}
+
+/**
+ * The listed managers, or the target's default list. `allowBuild` needs an explicit list that
+ * names pnpm. bun cannot allow a dependency's build script, so the author decides which commands work.
+ */
+const chooseManagers = (
+  params: Pick<InstallParams, 'managers' | 'allowBuild'>,
+  target: Target
+): NonEmpty<ManagerChoice> => {
+  const managers =
+    params.managers === undefined ? DEFAULT_MANAGERS[target] : parseManagers(params.managers)
+  const allowBuild = params.allowBuild === undefined ? [] : parseAllowBuild(params.allowBuild)
+  if (allowBuild.length > 0 && params.managers === undefined) {
+    throw new SectionRenderError(
+      'has `allowBuild` without `managers`. bun has no flag that allows a dependency\'s build script, so list the managers whose command works, for example `managers="npm pnpm"`.'
+    )
+  }
+  if (allowBuild.length > 0 && !managers.includes('pnpm')) {
+    throw new SectionRenderError(
+      'has `allowBuild`, which only pnpm uses, but `managers` does not list pnpm. Add pnpm or remove `allowBuild`.'
+    )
+  }
+  const choose = (name: Manager): ManagerChoice =>
+    name === 'pnpm' ? { name, allowBuild } : { name }
+  const [first, ...rest] = managers
+  return [choose(first), ...rest.map(choose)]
+}
+
+/** Checks keys, source, target, managers with `allowBuild`, then layout, in that order. */
 const parseInstallSpec = (config: Params): InstallSpec => {
   const params = readInstallParams(config)
   const source = parseSource(params)
-  const target: Target = 'project'
+  const target = parseTarget(params.global)
   return {
     source,
     target,
-    managers:
-      params.managers === undefined ? DEFAULT_MANAGERS[target] : parseManagers(params.managers),
+    managers: chooseManagers(params, target),
     layout: parseLayout(params.layout),
   }
 }
@@ -393,8 +464,25 @@ const resolvePackages = async (
 /** Validated packages hold no backticks, so a three-backtick fence always holds the command. */
 const shellBlock = (lines: ReadonlyArray<string>): string => ['```sh', ...lines, '```'].join('\n')
 
-const commandLine = (manager: Manager, target: Target, packages: NonEmpty<string>): string =>
-  [MANAGER_COMMANDS[manager][target], ...packages].join(' ')
+/** The flags only this manager takes, in the order written. */
+const managerFlags = (choice: ManagerChoice): ReadonlyArray<string> => {
+  switch (choice.name) {
+    case 'pnpm':
+      return choice.allowBuild.map(name => `--allow-build=${name}`)
+    case 'npm':
+    case 'yarn':
+    case 'bun':
+      return []
+    default: {
+      const _exhaustive: never = choice
+      return _exhaustive
+    }
+  }
+}
+
+/** Command, then flags, then packages: `pnpm add -g --allow-build=x pkg`. */
+const commandLine = (choice: ManagerChoice, target: Target, packages: NonEmpty<string>): string =>
+  [MANAGER_COMMANDS[choice.name][target], ...managerFlags(choice), ...packages].join(' ')
 
 /**
  * `fold`: the first command as a code block, the others as code blocks inside one collapsed
@@ -402,7 +490,7 @@ const commandLine = (manager: Manager, target: Target, packages: NonEmpty<string
  * `single`: every command in one code block, with `# or` lines between them.
  */
 const formatInstall = ({ packages, target, managers, layout }: InstallPlan): string => {
-  const command = (manager: Manager) => commandLine(manager, target, packages)
+  const command = (choice: ManagerChoice) => commandLine(choice, target, packages)
   const [first, ...rest] = managers
   switch (layout) {
     case 'fold':
@@ -411,12 +499,12 @@ const formatInstall = ({ packages, target, managers, layout }: InstallPlan): str
       }
       return [
         shellBlock([command(first)]),
-        `<details>\n<summary>${rest.join(', ')}</summary>`,
-        ...rest.map(manager => shellBlock([command(manager)])),
+        `<details>\n<summary>${rest.map(choice => choice.name).join(', ')}</summary>`,
+        ...rest.map(choice => shellBlock([command(choice)])),
         '</details>',
       ].join('\n\n')
     case 'single':
-      return shellBlock([command(first), ...rest.flatMap(manager => ['# or', command(manager)])])
+      return shellBlock([command(first), ...rest.flatMap(choice => ['# or', command(choice)])])
     default: {
       const _exhaustive: never = layout
       return _exhaustive
