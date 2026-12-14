@@ -27,6 +27,13 @@ export type BadgeStyle = (typeof BADGE_STYLES)[number]
 export const INSTALL_MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'] as const
 export type InstallManager = (typeof INSTALL_MANAGERS)[number]
 
+/** Managers a `global=true` install section shows when it lists none (SPEC.md 4.5). Not exported from the package. */
+export const INSTALL_GLOBAL_MANAGERS = [
+  'npm',
+  'pnpm',
+  'bun',
+] as const satisfies ReadonlyArray<InstallManager>
+
 /**
  * A badge as counted. `other`: a type or style this version does not know, so spec text never becomes a stats key.
  * A card has no style, so its `style` is `null`.
@@ -125,7 +132,7 @@ export type PromatStats = Readonly<{
   badgeStyles: Tally<BadgeStyle | 'other'>
   /** Keyed by the `license` value of `license` sections, as written. */
   licenses: Tally
-  /** The managers `install` sections show, `npm pnpm yarn bun` when a section lists none. */
+  /** The managers `install` sections show: `npm pnpm yarn bun` when a section lists none, `npm pnpm bun` when it is also global. */
   installManagers: Tally<InstallManager | 'other'>
 }>
 

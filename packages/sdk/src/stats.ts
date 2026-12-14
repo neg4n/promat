@@ -5,6 +5,7 @@ import {
   BADGE_STYLES,
   BADGE_TYPES,
   type Count,
+  INSTALL_GLOBAL_MANAGERS,
   INSTALL_MANAGERS,
   type InstallManager,
   type PromatStats,
@@ -57,8 +58,10 @@ const installManagersOf = (section: SectionUsage): ReadonlyArray<InstallManager 
   if (section.type !== 'install') {
     return []
   }
-  const listed = configOf(section)['managers']?.split(/\s+/).filter(Boolean)
-  return (listed ?? INSTALL_MANAGERS).map(name => (isInstallManager(name) ? name : 'other'))
+  const config = configOf(section)
+  const listed = config['managers']?.split(/\s+/).filter(Boolean)
+  const defaults = config['global'] === 'true' ? INSTALL_GLOBAL_MANAGERS : INSTALL_MANAGERS
+  return (listed ?? defaults).map(name => (isInstallManager(name) ? name : 'other'))
 }
 
 const licenseOf = (section: SectionUsage): ReadonlyArray<string> => {
