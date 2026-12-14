@@ -199856,14 +199856,18 @@ const renderLicenseSection = async (spec, environment) => {
     return formatLicenseNotice(notice, environment.year);
 };
 const MANAGER_COMMANDS = {
-    npm: 'npm install',
-    pnpm: 'pnpm add',
-    yarn: 'yarn add',
-    bun: 'bun add',
+    npm: { project: 'npm install', global: 'npm install -g' },
+    pnpm: { project: 'pnpm add', global: 'pnpm add -g' },
+    yarn: { project: 'yarn add', global: 'yarn global add' },
+    bun: { project: 'bun add', global: 'bun add -g' },
 };
 const isManager = (value) => Object.hasOwn(MANAGER_COMMANDS, value);
-const DEFAULT_MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'];
+const DEFAULT_MANAGERS = {
+    project: ['npm', 'pnpm', 'yarn', 'bun'],
+    global: ['npm', 'pnpm', 'bun'],
+};
 const INSTALL_KEYS = ['from', 'packages', 'managers', 'layout'];
+const isInstallKey = (key) => INSTALL_KEYS.some(known => known === key);
 const LAYOUTS = ['fold', 'single'];
 const isLayout = (value) => LAYOUTS.some(layout => layout === value);
 const PACKAGE_PATTERN = /^(?:@[A-Za-z0-9][\w.-]*\/)?[A-Za-z0-9][\w.-]*(?:@[\w.+-]+)?$/;
@@ -199905,9 +199909,9 @@ const parseFrom = (from) => {
     return from;
 };
 const parseSource = (params) => {
-    const from = params['from'];
+    const from = params.from;
     const path = from === undefined ? undefined : parseFrom(from);
-    const [first, ...rest] = parsePackages(params['packages'] ?? '');
+    const [first, ...rest] = parsePackages(params.packages ?? '');
     if (path !== undefined) {
         return { kind: 'manifest', from: path, extras: first === undefined ? [] : [first, ...rest] };
     }
@@ -199925,17 +199929,22 @@ const parseLayout = (value) => {
     }
     return value;
 };
-const parseInstallSpec = (params) => {
-    const unknown = Object.keys(params).find(key => !INSTALL_KEYS.includes(key));
+const readInstallParams = (params) => {
+    const unknown = Object.keys(params).find(key => !isInstallKey(key));
     if (unknown !== undefined) {
         throw new SectionRenderError(`has an unknown key "${unknown}". Supported keys: ${INSTALL_KEYS.join(', ')}.`);
     }
+    return params;
+};
+const parseInstallSpec = (config) => {
+    const params = readInstallParams(config);
     const source = parseSource(params);
-    const managers = params['managers'];
+    const target = 'project';
     return {
         source,
-        managers: managers === undefined ? DEFAULT_MANAGERS : parseManagers(managers),
-        layout: parseLayout(params['layout']),
+        target,
+        managers: params.managers === undefined ? DEFAULT_MANAGERS[target] : parseManagers(params.managers),
+        layout: parseLayout(params.layout),
     };
 };
 const readPackageName = (text, from) => {
@@ -199984,8 +199993,9 @@ const resolvePackages = async (source, environment) => {
     }
 };
 const shellBlock = (lines) => ['```sh', ...lines, '```'].join('\n');
-const formatInstall = ({ packages, managers, layout }) => {
-    const command = (manager) => `${MANAGER_COMMANDS[manager]} ${packages.join(' ')}`;
+const commandLine = (manager, target, packages) => [MANAGER_COMMANDS[manager][target], ...packages].join(' ');
+const formatInstall = ({ packages, target, managers, layout }) => {
+    const command = (manager) => commandLine(manager, target, packages);
     const [first, ...rest] = managers;
     switch (layout) {
         case 'fold':
@@ -200007,9 +200017,9 @@ const formatInstall = ({ packages, managers, layout }) => {
     }
 };
 const renderInstallSection = async (spec, environment) => {
-    const { source, managers, layout } = parseInstallSpec(configParams(spec));
+    const { source, target, managers, layout } = parseInstallSpec(configParams(spec));
     const packages = await resolvePackages(source, environment);
-    return formatInstall({ packages, managers, layout });
+    return formatInstall({ packages, target, managers, layout });
 };
 
 const toScriptContextV1 = (snapshot, environment) => ({
