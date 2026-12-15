@@ -38,6 +38,16 @@ jobs:
       app-private-key: ${{ secrets.PROMAT_APP_PRIVATE_KEY }}
 ```
 
+## Coverage Workflow
+
+`neg4n/promat/.github/workflows/coverage.yml` publishes `coverage.json` to a `badges` branch for a Shields dynamic-JSON badge.
+
+- The test job uploads the Istanbul `coverage-summary.json` as an artifact (default name `coverage-summary`) and keeps read-only permissions.
+- A separate job calls the workflow with `needs: <test job>`, `if: github.ref == 'refs/heads/main'`, and `permissions: { contents: write }`. No other job gets write access.
+- Pin the workflow by full release commit SHA. The current snippet is in the Coverage badge section of the Promat README.
+- The workflow never checks out or runs the caller's code, and it publishes only for branch pushes.
+- The repository must be public, and no ruleset may block pushes to the data branch.
+
 ## README Authoring
 
 - Add Promat specs in HTML comments.
