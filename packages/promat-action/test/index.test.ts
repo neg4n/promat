@@ -347,7 +347,7 @@ describe('generateMarkdown', () => {
     })
 
     expect(warnings).toEqual([])
-    expect(output.match(/<picture>/g)).toHaveLength(3)
+    expect(output.match(/<picture>/g)).toHaveLength(4)
   })
 
   it('renders the SPEC.md contributors and license examples', async () => {

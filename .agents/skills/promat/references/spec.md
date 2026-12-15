@@ -147,7 +147,7 @@ Define multiple badges in one section. Badges render in spec order on one line, 
 **Entry kinds**
 
 - `config` (optional): defaults for every badge in the section. Only the first `config` line is used.
-- One line per badge, written as `<type>|...` or `badge|type=<type>|...`, where `<type>` is one of `static`, `github-license`, `npm-downloads`, `tech-stack`, `maintenance-complete`.
+- One line per badge, written as `<type>|...` or `badge|type=<type>|...`, where `<type>` is one of `static`, `github-license`, `npm-downloads`, `tech-stack`, `coverage`, `maintenance-complete`.
 
 **Keys for Shields badges and `config`**
 
@@ -166,6 +166,7 @@ Badge values override `config` values. A `maintenance-complete` card takes only 
 - `github-license`: `repository` (`owner/repo` or URL), or `owner` and `repo`.
 - `npm-downloads`: `package` (alias `packageName`), `period` (only `year`).
 - `tech-stack`: `name` (required). `label` defaults to `stack`.
+- `coverage`: `repository` (required, `owner/repo` or URL), `metric` (`lines` (default) | `statements` | `functions` | `branches`), `branch` (default `badges`), `path` (default `coverage.json`). `label` defaults to `coverage`, and `href` defaults to the file on GitHub, `https://github.com/<owner>/<repo>/blob/<branch>/<path>`. Shields reads the figure from that file, so a `message` on the line drops the badge with a warning, and a `config` `message` does not apply. The `coverage.yml` workflow publishes the file (see "Coverage badge" in the README). Only public repositories work, because raw.githubusercontent.com does not serve private files.
 
 **The `maintenance-complete` card**
 
@@ -205,6 +206,7 @@ config|style=flat-square
 static|label=Status|message=stable
 github-license|owner=neg4n|repo=promat
 npm-downloads|package=@promat/parser|period=year
+coverage|repository=neg4n/promat|metric=branches
 -->
 <!-- promat:begin:badges top -->
 <!-- promat:end:badges top -->
@@ -445,7 +447,7 @@ pnpm add -g --allow-build=@acme/prebuilt acme-cli
 ## 5. Validation and errors
 
 - Hard failures (the run stops): a spec error in a section, a region without a spec, a region hidden by HTML on the line before a marker, a reserved section type, a badges section that renders no badges, a `contributors`, `install` or `license` section with a missing or invalid key, an unknown key in an `install` section, an `install` section with `allowBuild` but no `managers`, or no `pnpm` in it, an `install` section whose `from` file is missing, is not valid JSON, is private or has no valid `name`, a `license` section whose linked file is missing or has no `Copyright` line with its `holder`, or a `script` section that throws, has a syntax error, returns no string, emits a `<!-- promat:` comment, exceeds a limit, or runs in a shallow clone.
-- Soft failures (warning, badge dropped): an unknown badge type, or invalid badge options such as an unsupported `style` or `period`, or a missing required key. For a `maintenance-complete` card also a missing `href`, an unknown `scope`, or a key it does not take.
+- Soft failures (warning, badge dropped): an unknown badge type, or invalid badge options such as an unsupported `style`, `period` or coverage `metric`, a missing required key, or a `message` on a `coverage` line. For a `maintenance-complete` card also a missing `href`, an unknown `scope`, or a key it does not take.
 - `spec-lex` errors: an unterminated quote, an invalid escape, or an unexpected character.
 - `spec-parse` errors: a missing `|key=value`, a missing `=`, or unquoted spaces in a value.
 - `spec-script` errors: an empty script, a script over 32 KiB, or a line that starts with a code fence.
