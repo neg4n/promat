@@ -1,3 +1,13 @@
+## 0.3.5 (2026-12-15)
+
+### 🚀 Features
+
+- **action:** add global and allowBuild to install sections ([6ed0b22](https://github.com/neg4n/promat/commit/6ed0b22))
+
+### ❤️ Thank You
+
+- Igor Klepacki @neg4n
+
 ## 0.3.4 (2026-12-11)
 
 ### 🚀 Features
