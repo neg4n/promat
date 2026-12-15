@@ -40,7 +40,7 @@ jobs:
 
 ## Coverage Workflow
 
-`neg4n/promat/.github/workflows/coverage.yml` publishes `coverage.json` to a `badges` branch for a Shields dynamic-JSON badge.
+`neg4n/promat/.github/workflows/coverage.yml` publishes `coverage.json` to a `badges` branch. A `coverage|repository=owner/repo` line in a `badges` section shows it.
 
 - The test job uploads the Istanbul `coverage-summary.json` as an artifact (default name `coverage-summary`) and keeps read-only permissions.
 - A separate job calls the workflow with `needs: <test job>`, `if: github.ref == 'refs/heads/main'`, and `permissions: { contents: write }`. No other job gets write access.
