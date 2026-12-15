@@ -61,6 +61,59 @@ npm-downloads|package=@acme/widget|period=year
 <!-- promat:end:badges top -->
 ```
 
+## Coverage badge
+
+`coverage.yml` publishes your test coverage to the `badges` branch as `coverage.json`, where a Shields badge can read it. It needs an Istanbul json-summary from your tests (`c8 --reporter=json-summary`, or the `json-summary` reporter of Vitest or Jest), a public repository, and no ruleset that blocks pushes to `badges`. Upload the summary in your test job and call the workflow after it:
+
+<!-- promat:spec:script coverage-workflow
+export default ({ git, codeBlock }) => {
+  const release = git.latestRelease
+  if (!release) throw new Error('no vX.Y.Z tag is reachable from the base branch')
+  return codeBlock('yaml', `
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      # Check out, install, then run the tests with coverage.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-summary
+          path: coverage/coverage-summary.json
+          retention-days: 1
+
+  coverage-badge:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    permissions: { contents: write }
+    uses: neg4n/promat/.github/workflows/coverage.yml@${release.sha} # ${release.name}
+`)
+}
+-->
+<!-- promat:begin:script coverage-workflow -->
+
+```yaml
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      # Check out, install, then run the tests with coverage.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-summary
+          path: coverage/coverage-summary.json
+          retention-days: 1
+
+  coverage-badge:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    permissions: { contents: write }
+    uses: neg4n/promat/.github/workflows/coverage.yml@b81c2cc0aa2e3d5b5750dc6fa2807e31e7769132 # v0.3.4
+```
+
+<!-- promat:end:script coverage-workflow -->
+
+A `coverage` badge type arrives in a later release. Until then, point a Shields dynamic-JSON badge at `https://raw.githubusercontent.com/OWNER/REPO/badges/coverage.json`.
+
 ## Sections
 
 **Badges.** Shields badges on one line, in spec order.
