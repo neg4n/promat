@@ -1,3 +1,13 @@
+## 0.3.7 (2026-12-15)
+
+### 🩹 Fixes
+
+- **action:** encode commas in badge image URLs ([a4a00cb](https://github.com/neg4n/promat/commit/a4a00cb))
+
+### ❤️ Thank You
+
+- Igor Klepacki @neg4n
+
 ## 0.3.6 (2026-12-15)
 
 ### 🚀 Features
