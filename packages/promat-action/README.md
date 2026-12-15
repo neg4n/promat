@@ -29,7 +29,7 @@ jobs:
 jobs:
   promat:
     permissions: { contents: write, pull-requests: write }
-    uses: neg4n/promat/.github/workflows/promat.yml@b81c2cc0aa2e3d5b5750dc6fa2807e31e7769132 # v0.3.4
+    uses: neg4n/promat/.github/workflows/promat.yml@1c4356667f59dfa384a1232c5c7ca9f6348731a2 # v0.3.5
     with:
       readme: README.md
       app-client-id: ${{ vars.PROMAT_APP_CLIENT_ID }}
@@ -95,7 +95,7 @@ export default ({ git, codeBlock }) => {
     persist-credentials: true
     token: ${{ steps.app-token.outputs.token }}
 
-- uses: neg4n/promat@b81c2cc0aa2e3d5b5750dc6fa2807e31e7769132 # v0.3.4
+- uses: neg4n/promat@1c4356667f59dfa384a1232c5c7ca9f6348731a2 # v0.3.5
   with:
     token: ${{ steps.app-token.outputs.token }}
     readme: README.md
