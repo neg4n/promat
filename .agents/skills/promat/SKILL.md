@@ -13,6 +13,7 @@ Use this skill for Promat authoring and integration work.
 - Read `references/integration.md` when adding Promat to another repository or reviewing workflow security.
 - Treat `packages/parser/SPEC.md` as the source of truth for DSL syntax in this repository.
 - Treat `references/spec.md` as a generated copy for agents; do not hand-edit it.
+- To render a README before pushing, use the Preview Locally snippet in `packages/promat-action/README.md`. Never fill a region by hand.
 
 ## Integration Workflow
 

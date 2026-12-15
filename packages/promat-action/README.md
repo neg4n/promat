@@ -105,6 +105,59 @@ export default ({ git, codeBlock }) => {
 
 Both blocks above pin the latest release commit, and Promat keeps them current. Version tags exist for immutable releases, not as the secure default pin. The App token steps are optional; with the default `GITHUB_TOKEN`, update PRs do not trigger CI. The action runs on Node 24. Script sections need full history (`fetch-depth: 0`).
 
+## Preview Locally
+
+The action's bundle exports `generateMarkdown`, the function a run uses to fill regions. Run this from your repository root to render `README.md` in place, then read the result with `git diff`:
+
+<!-- promat:spec:script preview-locally
+export default ({ git, codeBlock }) => {
+  const release = git.latestRelease
+  if (!release) throw new Error('no vX.Y.Z tag is reachable from the base branch')
+  return codeBlock('sh', `
+# ${release.name}
+curl -fsSL https://raw.githubusercontent.com/neg4n/promat/${release.sha}/packages/promat-action/dist/index.cjs -o /tmp/promat.cjs
+node -e '
+const fs = require("node:fs")
+const path = require("node:path")
+const { generateMarkdown, readGitSnapshot } = require("/tmp/promat.cjs")
+const readme = "README.md"
+generateMarkdown(fs.readFileSync(readme, "utf8"), {
+  repository: "owner/repo",
+  readGit: () => readGitSnapshot(process.cwd()),
+  readLinkedFile: async link => {
+    try { return fs.readFileSync(link.startsWith("/") ? "." + link : path.join(path.dirname(readme), link), "utf8") } catch {}
+  },
+  onMessage: message => console.error(message),
+}).then(output => fs.writeFileSync(readme, output))
+'
+`)
+}
+-->
+<!-- promat:begin:script preview-locally -->
+
+```sh
+# v0.3.4
+curl -fsSL https://raw.githubusercontent.com/neg4n/promat/b81c2cc0aa2e3d5b5750dc6fa2807e31e7769132/packages/promat-action/dist/index.cjs -o /tmp/promat.cjs
+node -e '
+const fs = require("node:fs")
+const path = require("node:path")
+const { generateMarkdown, readGitSnapshot } = require("/tmp/promat.cjs")
+const readme = "README.md"
+generateMarkdown(fs.readFileSync(readme, "utf8"), {
+  repository: "owner/repo",
+  readGit: () => readGitSnapshot(process.cwd()),
+  readLinkedFile: async link => {
+    try { return fs.readFileSync(link.startsWith("/") ? "." + link : path.join(path.dirname(readme), link), "utf8") } catch {}
+  },
+  onMessage: message => console.error(message),
+}).then(output => fs.writeFileSync(readme, output))
+'
+```
+
+<!-- promat:end:script preview-locally -->
+
+Replace `owner/repo` with your repository. The script changes only the regions, like a run. It does not check for drift, bump license years or open a pull request. Load the bundle with `require` as above: running the file itself starts the action, which needs a GitHub token. Script sections need full history, so run it in a full clone.
+
 ## Inputs
 
 - `token`: GitHub token for API access and pull request creation. Defaults to `${{ github.token }}`.
