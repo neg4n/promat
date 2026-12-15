@@ -142,7 +142,7 @@ Each section type defines which entry kinds you should use and what keys they ac
 
 ### 4.1 `badges`
 
-Define multiple badges in one section. Badges render in spec order on one line, separated by a space, except that a `maintenance-complete` card goes first. Each badge is a linked `<picture>` with a light and a dark variant, so it follows the reader's GitHub theme.
+Define multiple badges in one section. Badges render in spec order on one line, separated by a space, except that a `maintenance-complete` card goes first. Each badge is a linked `<picture>` with a light and a dark variant, so it follows the reader's GitHub theme. Image URLs write a comma as `%2C`, because `srcset` is a comma-separated list and GitHub cuts a URL at a raw comma.
 
 **Entry kinds**
 
