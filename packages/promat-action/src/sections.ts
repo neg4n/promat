@@ -193,13 +193,21 @@ type InstallParams = Readonly<Partial<Record<InstallKey, string>>>
 
 const isInstallKey = (key: string): key is InstallKey => INSTALL_KEYS.some(known => known === key)
 
+/** The managers with a flag that lets a named dependency run its install scripts. */
+const BUILD_MANAGERS = ['npm', 'pnpm'] as const satisfies ReadonlyArray<Manager>
+
+type BuildManager = (typeof BUILD_MANAGERS)[number]
+
+const isBuildManager = (name: Manager): name is BuildManager =>
+  BUILD_MANAGERS.some(manager => manager === name)
+
 /**
- * A listed manager with the options only it takes. `allowBuild` exists on pnpm alone, so no other
- * manager's command can print it.
+ * A listed manager with the options only it takes. `allowBuild` exists on npm and pnpm alone, so
+ * no other manager's command can print it.
  */
 type ManagerChoice =
-  | Readonly<{ name: 'pnpm'; allowBuild: ReadonlyArray<string> }>
-  | Readonly<{ name: Exclude<Manager, 'pnpm'> }>
+  | Readonly<{ name: BuildManager; allowBuild: ReadonlyArray<string> }>
+  | Readonly<{ name: Exclude<Manager, BuildManager> }>
 
 const LAYOUTS = ['fold', 'single'] as const
 
@@ -337,7 +345,7 @@ const parseTarget = (value: string | undefined): Target => {
   }
 }
 
-/** Names matching PACKAGE_NAME_PATTERN, no duplicates, at least one. Each becomes a pnpm flag. */
+/** Names matching PACKAGE_NAME_PATTERN, no duplicates, at least one. Each becomes an npm and a pnpm flag. */
 const parseAllowBuild = (value: string): NonEmpty<string> => {
   const names: string[] = []
   for (const name of words(value)) {
@@ -362,7 +370,8 @@ const parseAllowBuild = (value: string): NonEmpty<string> => {
 
 /**
  * The listed managers, or the target's default list. `allowBuild` needs an explicit list that
- * names pnpm. bun cannot allow a dependency's build script, so the author decides which commands work.
+ * names npm or pnpm. bun cannot allow a dependency's build script, so the author decides which
+ * commands work.
  */
 const chooseManagers = (
   params: Pick<InstallParams, 'managers' | 'allowBuild'>,
@@ -376,13 +385,13 @@ const chooseManagers = (
       'has `allowBuild` without `managers`. bun has no flag that allows a dependency\'s build script, so list the managers whose command works, for example `managers="npm pnpm"`.'
     )
   }
-  if (allowBuild.length > 0 && !managers.includes('pnpm')) {
+  if (allowBuild.length > 0 && !managers.some(isBuildManager)) {
     throw new SectionRenderError(
-      'has `allowBuild`, which only pnpm uses, but `managers` does not list pnpm. Add pnpm or remove `allowBuild`.'
+      'has `allowBuild`, which only npm and pnpm use, but `managers` lists neither. Add npm or pnpm, or remove `allowBuild`.'
     )
   }
   const choose = (name: Manager): ManagerChoice =>
-    name === 'pnpm' ? { name, allowBuild } : { name }
+    isBuildManager(name) ? { name, allowBuild } : { name }
   const [first, ...rest] = managers
   return [choose(first), ...rest.map(choose)]
 }
@@ -467,9 +476,10 @@ const shellBlock = (lines: ReadonlyArray<string>): string => ['```sh', ...lines,
 /** The flags only this manager takes, in the order written. */
 const managerFlags = (choice: ManagerChoice): ReadonlyArray<string> => {
   switch (choice.name) {
+    case 'npm':
+      return choice.allowBuild.map(name => `--allow-scripts=${name}`)
     case 'pnpm':
       return choice.allowBuild.map(name => `--allow-build=${name}`)
-    case 'npm':
     case 'yarn':
     case 'bun':
       return []
