@@ -67,6 +67,7 @@ describe('aggregateStats', () => {
         'npm-downloads': zero,
         'tech-stack': zero,
         'maintenance-complete': zero,
+        coverage: zero,
         other: zero,
       },
       badgeStyles: {

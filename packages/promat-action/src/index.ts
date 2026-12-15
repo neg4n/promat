@@ -12,11 +12,13 @@ import {
   type availableVariantsMap,
   type BadgeAsset,
   BadgeGenerationError,
+  buildCoverageBadge,
   buildGithubLicenseBadge,
   buildMaintenanceCompleteBadge,
   buildNpmDownloadsBadge,
   buildStaticBadge,
   buildTechStackBadge,
+  coverageBadgeOptionsSchema,
   maintenanceCompleteBadgeOptionsSchema,
   type StandardSchemaV1,
 } from '@igorklepacki/github-badges'
@@ -124,7 +126,9 @@ type BadgeContext = NonNullable<OptionsOf<BadgeVariant>['context']>
 type ShieldsVariant = {
   [Variant in BadgeVariant]: 'style' extends keyof OptionsOf<Variant> ? Variant : never
 }[BadgeVariant]
-type ShieldsOptions = Partial<OptionsOf<ShieldsVariant>>
+/** `message` is added by name: a coverage badge has none, because Shields reads it from a file. */
+type ShieldsOptions = Partial<OptionsOf<ShieldsVariant>> &
+  Pick<Partial<OptionsOf<'static'>>, 'message'>
 
 const noop = (): void => undefined
 
@@ -349,6 +353,31 @@ const maintenanceCompleteCard: BadgeRenderer = ({ params, config, context }) => 
 
 /** One renderer per variant the badge package builds. A new variant fails the typecheck here until it has one. */
 const BADGE_RENDERERS: Readonly<Record<BadgeVariant, BadgeRenderer>> = {
+  // Shields reads the message from the published file, so a `message` on the line is reported, not
+  // ignored. A `config` message is meant for the section's other badges and is dropped.
+  coverage: shields((params, { message: _sectionMessage, ...options }, context) => {
+    if (params['message'] !== undefined) {
+      throw new BadgeGenerationError(
+        'INVALID_INPUT',
+        'A coverage badge does not take `message`: Shields reads the figure from the coverage file.',
+        context
+      )
+    }
+    return buildCoverageBadge(
+      parseOptions(
+        coverageBadgeOptionsSchema,
+        omitNil({
+          repository: params['repository'] ?? '',
+          metric: params['metric'],
+          branch: params['branch'],
+          path: params['path'],
+          ...options,
+          context,
+        }),
+        context
+      )
+    )
+  }),
   'github-license': shields((params, options, context) =>
     buildGithubLicenseBadge({
       repository:
