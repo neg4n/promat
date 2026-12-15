@@ -587,6 +587,22 @@ describe('badges output', () => {
     expect(html).toContain('srcset="https://img.shields.io/badge/a%2Fb-x%3Fy%23z-111111?')
   })
 
+  // srcset is a comma-separated candidate list: GitHub cuts a srcset URL at a raw comma.
+  it('writes commas in badge image URLs as %2C', () => {
+    const { html, warnings } = renderBadges(
+      'tech-stack|name="typescript, electron, webgpu"\nstatic|label=sections|message="a, b"'
+    )
+    const imageUrls = [...html.matchAll(/ (?:srcset|src)="([^"]*)"/g)].map(([, url]) => url)
+
+    expect(warnings).toEqual([])
+    expect(imageUrls).toHaveLength(6)
+    expect(imageUrls.filter(url => url?.includes(','))).toEqual([])
+    expect(html).toContain(
+      'srcset="https://img.shields.io/badge/stack-typescript%2C%20electron%2C%20webgpu-'
+    )
+    expect(html).toContain('srcset="https://img.shields.io/badge/sections-a%2C%20b-')
+  })
+
   it('regenerates the root README badges region as the bytes already in the file', async () => {
     const readme = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8')
     const region = /<!-- promat:spec:badges top[\s\S]*?<!-- promat:end:badges top -->/.exec(
