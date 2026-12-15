@@ -1,3 +1,13 @@
+## 0.3.6 (2026-12-15)
+
+### 🚀 Features
+
+- **action:** add a coverage badge type ([cd88da8](https://github.com/neg4n/promat/commit/cd88da8))
+
+### ❤️ Thank You
+
+- Igor Klepacki @neg4n
+
 ## 0.3.5 (2026-12-15)
 
 ### 🚀 Features
