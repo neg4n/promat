@@ -163,7 +163,7 @@ export default ({ git, codeBlock }) => codeBlock('text', git.latestRelease?.name
 
 ## Docs
 
-- [Action inputs, GitHub App tokens, direct use](packages/promat-action/README.md)
+- [Action inputs, GitHub App tokens, direct use, local preview](packages/promat-action/README.md)
 - [Full DSL specification](packages/parser/SPEC.md)
 - [Releases and pins](RELEASES.md) · [Contributing](CONTRIBUTING.md)
 
