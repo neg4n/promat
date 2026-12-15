@@ -112,7 +112,7 @@ jobs:
 
 <!-- promat:end:script coverage-workflow -->
 
-A `coverage` badge type arrives in a later release. Until then, point a Shields dynamic-JSON badge at `https://raw.githubusercontent.com/OWNER/REPO/badges/coverage.json`.
+Then add `coverage|repository=owner/repo` to a `badges` section. It shows line coverage. Add `metric=statements`, `functions` or `branches` to show another figure.
 
 ## Sections
 
@@ -124,6 +124,7 @@ static|label=status|message=stable
 github-license|owner=acme|repo=widget
 npm-downloads|package=@acme/widget|period=year
 tech-stack|name=TypeScript
+coverage|repository=acme/widget
 ```
 
 `maintenance-complete|scope=first-party|href=#maintenance` adds a card that says the project is complete and links to the page that explains it. It floats right, so Promat writes it first on the line.
