@@ -10,7 +10,7 @@ Promat publishes immutable GitHub Action releases from `main`.
 
 ## Release Model
 
-- Public surface: the root `action.yml`, which runs `packages/promat-action/dist/index.cjs`, and the reusable workflow `.github/workflows/promat.yml`.
+- Public surface: the root `action.yml`, which runs `packages/promat-action/dist/index.cjs`, and the reusable workflows `.github/workflows/promat.yml` and `.github/workflows/coverage.yml`.
 - Every push to `main` runs `Release Action`. When the conventional commits since the last tag call for a new version, it commits the bumped `package.json`, `CHANGELOG.md` and bundle, tags that commit `v<version>`, and publishes a GitHub release with the changelog section as notes.
 - Consumers pin the release commit SHA. Tags are for reading, not for pinning.
 - Toolchain: Node 22.12+ locally; CI and the action run on Node 24. Workflow actions are pinned by full commit SHA.
