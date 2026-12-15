@@ -1,3 +1,13 @@
+## 0.3.8 (2026-12-15)
+
+### 🩹 Fixes
+
+- **action:** add npm --allow-scripts for allowBuild ([98cf442](https://github.com/neg4n/promat/commit/98cf442))
+
+### ❤️ Thank You
+
+- Igor Klepacki @neg4n
+
 ## 0.3.7 (2026-12-15)
 
 ### 🩹 Fixes
