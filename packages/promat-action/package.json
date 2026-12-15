@@ -30,7 +30,7 @@
     "@actions/exec": "^3.0.0",
     "@actions/github": "^9.1.1",
     "@actions/io": "^3.0.2",
-    "@igorklepacki/github-badges": "^1.3.0",
+    "@igorklepacki/github-badges": "^1.4.0",
     "@jitl/quickjs-singlefile-cjs-release-sync": "0.32.0",
     "@promat/core": "workspace:*",
     "@promat/parser": "workspace:*",

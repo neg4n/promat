@@ -10,6 +10,7 @@ export const BADGE_TYPES = [
   'npm-downloads',
   'tech-stack',
   'maintenance-complete',
+  'coverage',
 ] as const
 export type BadgeType = (typeof BADGE_TYPES)[number]
 

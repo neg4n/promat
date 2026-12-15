@@ -161208,7 +161208,7 @@ function buildAsset$1(options) {
 }
 // src/utils.ts
 function formatStaticSegment(value) {
-	return expectString(value).trim().replaceAll("-", "--").replaceAll("_", "__").replaceAll(/\s/gu, "%20");
+	return expectString(value).trim().replaceAll("%", "%25").replaceAll("?", "%3F").replaceAll("#", "%23").replaceAll("/", "%2F").replaceAll("-", "--").replaceAll("_", "__").replaceAll(/\s/gu, "%20");
 }
 function getDarkColor(overrides) {
 	const { themePresets } = resolveConfig(overrides);
@@ -161259,6 +161259,53 @@ function applyVariantContext(context, variant) {
 		...context,
 		variant
 	};
+}
+// src/variants/coverage.ts
+const METRIC_QUERY = {
+	lines: "$.lines",
+	statements: "$.statements",
+	functions: "$.functions",
+	branches: "$.branches"
+};
+const DEFAULT_BRANCH = "badges";
+const DEFAULT_PATH = "coverage.json";
+function isCoverageMetric(value) {
+	return Object.hasOwn(METRIC_QUERY, value);
+}
+function encodeSegments(value) {
+	return value.split("/").map((segment) => encodeURIComponent(segment)).join("/");
+}
+function mergeQuery(variantQuery, extraQuery) {
+	const merged = { ...variantQuery };
+	for (const [key, value] of Object.entries(extraQuery ?? {})) if (value !== void 0) merged[key] = value;
+	return merged;
+}
+function buildCoverageBadge(options) {
+	const context = applyVariantContext(options.context, "coverage");
+	const trimmed = options.repository.trim();
+	if (!trimmed) throw new BadgeGenerationError("INVALID_INPUT", "A repository identifier is required to build a coverage badge.", context);
+	const repo = parseGithubRepository(trimmed, context);
+	const metric = options.metric ?? "lines";
+	if (!isCoverageMetric(metric)) throw new BadgeGenerationError("UNSUPPORTED_VARIANT", `Unsupported coverage metric '${metric}'.`, context);
+	const repository = `${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`;
+	const branch = encodeSegments(options.branch?.trim() || DEFAULT_BRANCH);
+	const filePath = encodeSegments(options.path?.trim().replace(/^\/+/u, "") || DEFAULT_PATH);
+	return buildAsset$1({
+		path: "badge/dynamic/json",
+		alt: options.alt || `Test coverage for ${repo.owner}/${repo.name}`,
+		href: options.href || `https://github.com/${repository}/blob/${branch}/${filePath}`,
+		label: options.label ?? "coverage",
+		extraQuery: mergeQuery({
+			url: `https://raw.githubusercontent.com/${repository}/${branch}/${filePath}`,
+			query: METRIC_QUERY[metric],
+			suffix: "%"
+		}, options.extraQuery),
+		...options.logo === void 0 ? {} : { logo: options.logo },
+		...options.style === void 0 ? {} : { style: options.style },
+		...options.baseTheme === void 0 ? {} : { baseTheme: options.baseTheme },
+		...options.baseUrl === void 0 ? {} : { baseUrl: options.baseUrl },
+		...options.themePresets === void 0 ? {} : { themePresets: options.themePresets }
+	});
 }
 // src/variants/github-license.ts
 function resolveAlt$3(repository, provided) {
@@ -161538,6 +161585,22 @@ createOptionsSchema({
 	...commonFields,
 	repository: string$2
 }, ["repository"], buildGithubLicenseBadge);
+const coverageBadgeOptionsSchema = createOptionsSchema({
+	repository: string$2,
+	metric: string$2,
+	branch: string$2,
+	path: string$2,
+	alt: string$2,
+	href: string$2,
+	label: string$2,
+	logo: string$2,
+	style: string$2,
+	baseTheme: string$2,
+	baseUrl: string$2,
+	extraQuery: recordOf(string$2),
+	themePresets: recordOf(themePreset),
+	context
+}, ["repository"], buildCoverageBadge);
 const maintenanceCompleteBadgeOptionsSchema = createOptionsSchema({
 	scope: string$2,
 	alt: string$2,
@@ -200284,6 +200347,19 @@ const maintenanceCompleteCard = ({ params, config, context }) => {
     };
 };
 const BADGE_RENDERERS = {
+    coverage: shields((params, { message: _sectionMessage, ...options }, context) => {
+        if (params['message'] !== undefined) {
+            throw new BadgeGenerationError('INVALID_INPUT', 'A coverage badge does not take `message`: Shields reads the figure from the coverage file.', context);
+        }
+        return buildCoverageBadge(parseOptions(coverageBadgeOptionsSchema, omitNil({
+            repository: params['repository'] ?? '',
+            metric: params['metric'],
+            branch: params['branch'],
+            path: params['path'],
+            ...options,
+            context,
+        }), context));
+    }),
     'github-license': shields((params, options, context) => buildGithubLicenseBadge({
         repository: params['repository'] ??
             (params['owner'] && params['repo'] ? `${params['owner']}/${params['repo']}` : ''),

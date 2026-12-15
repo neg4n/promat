@@ -188,7 +188,7 @@ describe('badgesOf', () => {
 
   it('puts a type or style it does not know under other', () => {
     const markdown = badgesSection([
-      'coverage|value=90',
+      'uptime|value=90',
       'badge|label=no-type',
       'badge|type=evil<script>|label=x',
       'static|label=a|style=rounded',

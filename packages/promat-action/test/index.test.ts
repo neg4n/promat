@@ -576,6 +576,17 @@ describe('badges output', () => {
     expect(html).toBe('')
   })
 
+  it('encodes %, ?, # and / in a static label and message', () => {
+    const { html } = renderBadges(
+      'static|label=coverage|message="95%"\nstatic|label=a/b|message="x?y#z"'
+    )
+
+    expect(html).toContain('srcset="https://img.shields.io/badge/coverage-95%25-111111?')
+    expect(html).toContain('&label=coverage&message=95%25"')
+    expect(html).toContain('<img alt="coverage: 95%" ')
+    expect(html).toContain('srcset="https://img.shields.io/badge/a%2Fb-x%3Fy%23z-111111?')
+  })
+
   it('regenerates the root README badges region as the bytes already in the file', async () => {
     const readme = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8')
     const region = /<!-- promat:spec:badges top[\s\S]*?<!-- promat:end:badges top -->/.exec(
@@ -819,6 +830,97 @@ describe('maintenance-complete card', () => {
     expect(warnings).toEqual([])
     expect(output).toContain('<img align="right" width="340" ')
     expect(output.match(/<picture>/g)).toHaveLength(2)
+  })
+})
+
+const coverageUrl = (
+  theme: 'light' | 'dark',
+  { file, metric, style = 'flat' }: { file: string; metric: string; style?: string }
+) =>
+  `https://img.shields.io/badge/dynamic/json?style=${style}` +
+  (theme === 'light' ? '&color=f5f5f5&labelColor=e5e5e5' : '&color=111111&labelColor=050505') +
+  `&label=coverage&url=${encodeURIComponent(`https://raw.githubusercontent.com/${file}`)}` +
+  `&query=%24.${metric}&suffix=%25`
+
+describe('coverage badge', () => {
+  it('reads lines from coverage.json on the badges branch by default', () => {
+    const { html, warnings } = renderBadges('coverage|repository=neg4n/promat')
+    const dark =
+      'https://img.shields.io/badge/dynamic/json?style=flat&color=111111&labelColor=050505&label=coverage&url=https%3A%2F%2Fraw.githubusercontent.com%2Fneg4n%2Fpromat%2Fbadges%2Fcoverage.json&query=%24.lines&suffix=%25'
+    const light =
+      'https://img.shields.io/badge/dynamic/json?style=flat&color=f5f5f5&labelColor=e5e5e5&label=coverage&url=https%3A%2F%2Fraw.githubusercontent.com%2Fneg4n%2Fpromat%2Fbadges%2Fcoverage.json&query=%24.lines&suffix=%25'
+
+    expect(warnings).toEqual([])
+    expect(html).toBe(
+      '<a href="https://github.com/neg4n/promat/blob/badges/coverage.json"><picture>' +
+        `<source media="(prefers-color-scheme: light)" srcset="${light}" />` +
+        `<source media="(prefers-color-scheme: dark)" srcset="${dark}" />` +
+        `<img alt="Test coverage for neg4n/promat" src="${dark}" />` +
+        '</picture></a>'
+    )
+  })
+
+  it('takes the metric, branch and path from the line', () => {
+    const { html, warnings } = renderBadges(
+      'badge|type=coverage|repository=https://github.com/acme/widget|metric=branches|branch=stats|path=/ci/cov.json'
+    )
+    const file = { file: 'acme/widget/stats/ci/cov.json', metric: 'branches' }
+
+    expect(warnings).toEqual([])
+    expect(html).toBe(
+      '<a href="https://github.com/acme/widget/blob/stats/ci/cov.json"><picture>' +
+        `<source media="(prefers-color-scheme: light)" srcset="${coverageUrl('light', file)}" />` +
+        `<source media="(prefers-color-scheme: dark)" srcset="${coverageUrl('dark', file)}" />` +
+        `<img alt="Test coverage for acme/widget" src="${coverageUrl('dark', file)}" />` +
+        '</picture></a>'
+    )
+  })
+
+  it.each(['statements', 'functions'])('queries the %s metric', metric => {
+    const { html } = renderBadges(`coverage|repository=acme/widget|metric=${metric}`)
+
+    expect(html).toContain(
+      coverageUrl('dark', { file: 'acme/widget/badges/coverage.json', metric })
+    )
+  })
+
+  it('takes style and baseTheme from config, and ignores its message', () => {
+    const { html, warnings } = renderBadges(
+      'config|style=flat-square|baseTheme=light|message=x\ncoverage|repository=acme/widget'
+    )
+    const file = { file: 'acme/widget/badges/coverage.json', metric: 'lines', style: 'flat-square' }
+
+    expect(warnings).toEqual([])
+    expect(html).toContain(
+      `<img alt="Test coverage for acme/widget" src="${coverageUrl('light', file)}" />`
+    )
+    expect(html).toContain(`srcset="${coverageUrl('dark', file)}"`)
+  })
+
+  it.each([
+    [
+      'coverage|metric=lines',
+      'INVALID_INPUT A repository identifier is required to build a coverage badge.',
+    ],
+    [
+      'coverage|owner=acme|repo=widget',
+      'INVALID_INPUT A repository identifier is required to build a coverage badge.',
+    ],
+    [
+      'coverage|repository=acme/widget|metric=total',
+      "INVALID_INPUT Unsupported coverage metric 'total'.",
+    ],
+    [
+      'coverage|repository=acme/widget|message="90%"',
+      'INVALID_INPUT A coverage badge does not take `message`: Shields reads the figure from the coverage file.',
+    ],
+  ])('drops %s with one warning', (specText, reason) => {
+    const { html, warnings } = renderBadges(specText)
+
+    expect(warnings).toEqual([
+      `Promat badge error (coverage) in badges "pinned" at line 1: ${reason}`,
+    ])
+    expect(html).toBe('')
   })
 })
 
