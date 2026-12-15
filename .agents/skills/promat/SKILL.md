@@ -24,7 +24,8 @@ Use this skill for Promat authoring and integration work.
 6. Preserve strict drift behavior: direct edits inside generated regions should fail.
 7. For `script` sections, keep the output a function of the context (no clocks or randomness) and remember a release-dependent block opens a PR on every release.
 8. Add a `maintenance-complete` card only when the owner says the project is complete and names the page `href` links to. Never invent the link.
-9. For a command-line package use an `install` section with `global=true`. Set `allowBuild` only to dependencies the owner confirms need their build script, and list in `managers` only the managers whose command gives a working install.
+9. For a coverage badge, call `neg4n/promat/.github/workflows/coverage.yml` from a job that `needs` the test job, runs only when `github.ref == 'refs/heads/main'`, and alone holds `contents: write`. The test job uploads the Istanbul `coverage-summary.json` as an artifact. See `references/integration.md`.
+10. For a command-line package use an `install` section with `global=true`. Set `allowBuild` only to dependencies the owner confirms need their build script, and list in `managers` only the managers whose command gives a working install.
 
 ## Promat Repository Maintenance
 
