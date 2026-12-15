@@ -46,7 +46,7 @@ on:
 jobs:
   promat:
     permissions: { contents: write, pull-requests: write }
-    uses: neg4n/promat/.github/workflows/promat.yml@b81c2cc0aa2e3d5b5750dc6fa2807e31e7769132 # v0.3.4
+    uses: neg4n/promat/.github/workflows/promat.yml@d204eb7a8edabd214550f68311fb281040ad57fa # v0.3.7
 ```
 
 <!-- promat:end:script setup-workflow -->
@@ -107,7 +107,7 @@ jobs:
     needs: test
     if: github.ref == 'refs/heads/main'
     permissions: { contents: write }
-    uses: neg4n/promat/.github/workflows/coverage.yml@b81c2cc0aa2e3d5b5750dc6fa2807e31e7769132 # v0.3.4
+    uses: neg4n/promat/.github/workflows/coverage.yml@d204eb7a8edabd214550f68311fb281040ad57fa # v0.3.7
 ```
 
 <!-- promat:end:script coverage-workflow -->
