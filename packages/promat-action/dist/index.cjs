@@ -200378,6 +200378,7 @@ const BADGE_RENDERERS = {
 };
 const escapeText = (value) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const escapeUrl = (value) => value.replace(/"/g, '%22').replace(/</g, '%3C').replace(/>/g, '%3E');
+const escapeImageUrl = (value) => escapeUrl(value).replace(/,/g, '%2C');
 const imageAttributes = (layout) => {
     switch (layout.kind) {
         case 'inline':
@@ -200396,8 +200397,8 @@ const renderThemedBadges = (badges) => renderAssets([
 ].map(({ badge, baseTheme, layout }) => ({
     alt: escapeText(badge.alt ?? ''),
     href: escapeUrl(badge.href?.trim() ? badge.href : '#'),
-    srcLight: escapeUrl(badge.srcLight),
-    srcDark: escapeUrl(badge.srcDark),
+    srcLight: escapeImageUrl(badge.srcLight),
+    srcDark: escapeImageUrl(badge.srcDark),
     baseTheme,
     ...imageAttributes(layout),
 })), { singleLineOutput: true });

@@ -409,6 +409,8 @@ const escapeText = (value: string): string =>
   value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const escapeUrl = (value: string): string =>
   value.replace(/"/g, '%22').replace(/</g, '%3C').replace(/>/g, '%3E')
+// srcset is a comma-separated candidate list, and GitHub cuts a srcset URL at a raw comma.
+const escapeImageUrl = (value: string): string => escapeUrl(value).replace(/,/g, '%2C')
 
 /** The only place that names the asset renderer's image attributes. */
 const imageAttributes = (layout: BadgeLayout): Pick<AssetInput, 'align' | 'width'> => {
@@ -436,8 +438,8 @@ const renderThemedBadges = (badges: ReadonlyArray<ThemedBadge>): string =>
     ].map(({ badge, baseTheme, layout }) => ({
       alt: escapeText(badge.alt ?? ''),
       href: escapeUrl(badge.href?.trim() ? badge.href : '#'),
-      srcLight: escapeUrl(badge.srcLight),
-      srcDark: escapeUrl(badge.srcDark),
+      srcLight: escapeImageUrl(badge.srcLight),
+      srcDark: escapeImageUrl(badge.srcDark),
       baseTheme,
       ...imageAttributes(layout),
     })),
