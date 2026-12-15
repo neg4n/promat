@@ -199931,6 +199931,8 @@ const DEFAULT_MANAGERS = {
 };
 const INSTALL_KEYS = ['from', 'packages', 'managers', 'layout', 'global', 'allowBuild'];
 const isInstallKey = (key) => INSTALL_KEYS.some(known => known === key);
+const BUILD_MANAGERS = ['npm', 'pnpm'];
+const isBuildManager = (name) => BUILD_MANAGERS.some(manager => manager === name);
 const LAYOUTS = ['fold', 'single'];
 const isLayout = (value) => LAYOUTS.some(layout => layout === value);
 const PACKAGE_PATTERN = /^(?:@[A-Za-z0-9][\w.-]*\/)?[A-Za-z0-9][\w.-]*(?:@[\w.+-]+)?$/;
@@ -200033,10 +200035,10 @@ const chooseManagers = (params, target) => {
     if (allowBuild.length > 0 && params.managers === undefined) {
         throw new SectionRenderError('has `allowBuild` without `managers`. bun has no flag that allows a dependency\'s build script, so list the managers whose command works, for example `managers="npm pnpm"`.');
     }
-    if (allowBuild.length > 0 && !managers.includes('pnpm')) {
-        throw new SectionRenderError('has `allowBuild`, which only pnpm uses, but `managers` does not list pnpm. Add pnpm or remove `allowBuild`.');
+    if (allowBuild.length > 0 && !managers.some(isBuildManager)) {
+        throw new SectionRenderError('has `allowBuild`, which only npm and pnpm use, but `managers` lists neither. Add npm or pnpm, or remove `allowBuild`.');
     }
-    const choose = (name) => name === 'pnpm' ? { name, allowBuild } : { name };
+    const choose = (name) => isBuildManager(name) ? { name, allowBuild } : { name };
     const [first, ...rest] = managers;
     return [choose(first), ...rest.map(choose)];
 };
@@ -200099,9 +200101,10 @@ const resolvePackages = async (source, environment) => {
 const shellBlock = (lines) => ['```sh', ...lines, '```'].join('\n');
 const managerFlags = (choice) => {
     switch (choice.name) {
+        case 'npm':
+            return choice.allowBuild.map(name => `--allow-scripts=${name}`);
         case 'pnpm':
             return choice.allowBuild.map(name => `--allow-build=${name}`);
-        case 'npm':
         case 'yarn':
         case 'bun':
             return [];
