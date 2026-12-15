@@ -434,6 +434,7 @@ describe('generateMarkdown', () => {
       filePath === 'package.json' ? '{ "name": "acme-cli" }' : undefined
 
     expect(example).toContain('global=true')
+    expect(example).toContain('npm install -g --allow-scripts=@acme/prebuilt acme-cli')
     expect(example).toContain('pnpm add -g --allow-build=@acme/prebuilt acme-cli')
     expect(await generateMarkdown(example, { readLinkedFile })).toBe(example)
   })
@@ -1306,11 +1307,12 @@ describe('install sections', () => {
 
     const tmrSpec =
       'config|from=package.json|global=true|managers="npm pnpm"|allowBuild=@zenbu-labs/pixel'
-    const tmrFold = folded('npm install -g terminal-markdown-render', [
-      ['pnpm', 'pnpm add -g --allow-build=@zenbu-labs/pixel terminal-markdown-render'],
-    ])
+    const tmrFold = folded(
+      'npm install -g --allow-scripts=@zenbu-labs/pixel terminal-markdown-render',
+      [['pnpm', 'pnpm add -g --allow-build=@zenbu-labs/pixel terminal-markdown-render']]
+    )
     const tmrSingle = block(
-      'npm install -g terminal-markdown-render',
+      'npm install -g --allow-scripts=@zenbu-labs/pixel terminal-markdown-render',
       '# or',
       'pnpm add -g --allow-build=@zenbu-labs/pixel terminal-markdown-render'
     )
@@ -1378,7 +1380,7 @@ describe('install sections', () => {
         block(
           'pnpm add -g --allow-build=sharp --allow-build=@acme/prebuilt acme-cli',
           '# or',
-          'npm install -g acme-cli',
+          'npm install -g --allow-scripts=sharp --allow-scripts=@acme/prebuilt acme-cli',
           '# or',
           'yarn global add acme-cli'
         )
@@ -1391,7 +1393,26 @@ describe('install sections', () => {
       )
 
       expect(regionOf(output)).toBe(
-        folded('npm install acme-images', [['pnpm', 'pnpm add --allow-build=sharp acme-images']])
+        folded('npm install --allow-scripts=sharp acme-images', [
+          ['pnpm', 'pnpm add --allow-build=sharp acme-images'],
+        ])
+      )
+    })
+
+    it('adds only the npm flags when managers lists npm but not pnpm', async () => {
+      const output = await generateMarkdown(
+        section(
+          'install',
+          'config|packages=acme-images|managers="npm yarn"|allowBuild="sharp @acme/prebuilt"|layout=single'
+        )
+      )
+
+      expect(regionOf(output)).toBe(
+        block(
+          'npm install --allow-scripts=sharp --allow-scripts=@acme/prebuilt acme-images',
+          '# or',
+          'yarn add acme-images'
+        )
       )
     })
 
@@ -1407,7 +1428,7 @@ describe('install sections', () => {
       expect(regionOf(withFalse)).toBe(regionOf(without))
     })
 
-    it('changes only the pnpm command', async () => {
+    it('changes only the npm and pnpm commands', async () => {
       const spec = 'config|packages=acme-images|managers="npm pnpm yarn bun"|layout=single'
 
       const without = regionOf(await generateMarkdown(section('install', spec)))?.split('\n')
@@ -1417,20 +1438,22 @@ describe('install sections', () => {
 
       expect(withFlag?.length).toBe(without?.length)
       expect(withFlag?.filter((line, index) => line !== without?.[index])).toEqual([
+        'npm install --allow-scripts=sharp acme-images',
         'pnpm add --allow-build=sharp acme-images',
       ])
     })
 
     it.each([
       ['"pnpm npm"', 'pnpm add -g --allow-build=sharp x'],
-      ['"npm pnpm"', 'npm install -g x'],
-    ])('puts the flag on pnpm wherever it sits in %s', async (managers, first) => {
+      ['"npm pnpm"', 'npm install -g --allow-scripts=sharp x'],
+    ])('puts the flags on npm and pnpm wherever they sit in %s', async (managers, first) => {
       const output = await generateMarkdown(
         section('install', `config|packages=x|global=true|managers=${managers}|allowBuild=sharp`)
       )
       const lines = commandLines(regionOf(output))
 
       expect(lines[0]).toBe(first)
+      expect(lines).toContain('npm install -g --allow-scripts=sharp x')
       expect(lines).toContain('pnpm add -g --allow-build=sharp x')
     })
 
@@ -1448,7 +1471,9 @@ describe('install sections', () => {
           allowBuild =>
             ['fold', 'single'].map(layout => {
               const managers =
-                allowBuild === '' || manager === 'pnpm' ? manager : `"${manager} pnpm"`
+                allowBuild === '' || manager === 'npm' || manager === 'pnpm'
+                  ? manager
+                  : `"${manager} pnpm"`
               return `config|packages="@scope/x y@1.0.0"|managers=${managers}|global=${global}${allowBuild}|layout=${layout}`
             })
         )
@@ -1479,8 +1504,12 @@ describe('install sections', () => {
       ],
       ['config|packages=d3|global=true|allowBuild=esbuild', 'has `allowBuild` without `managers`.'],
       [
-        'config|packages=d3|managers="npm bun"|allowBuild=esbuild',
-        'has `allowBuild`, which only pnpm uses, but `managers` does not list pnpm. Add pnpm or remove `allowBuild`.',
+        'config|packages=d3|managers="yarn bun"|allowBuild=esbuild',
+        'has `allowBuild`, which only npm and pnpm use, but `managers` lists neither. Add npm or pnpm, or remove `allowBuild`.',
+      ],
+      [
+        'config|packages=d3|global=true|managers=bun|allowBuild=esbuild',
+        'has `allowBuild`, which only npm and pnpm use, but `managers` lists neither.',
       ],
       [
         'config|packages=d3|managers=pnpm|allowBuild=""',
